@@ -9,6 +9,7 @@
   const supportsMic = Boolean(navigator.mediaDevices?.getUserMedia && format);
   let session, capture, speaking, localVoices = [];
   let readReplies = false, busy = false;
+  let visionDraft = null, visionJob = null;
   const history = [];
 
   function notice(text = "", error = false) {
@@ -23,6 +24,7 @@
     $("new").hidden = !chat.children.length && !input.value;
     $("new").disabled = locked;
     $("mic").disabled = locked;
+    $("vision").disabled = locked;
     $("settings").disabled = locked;
     $("octopusToggle").disabled = locked;
     $("mode").disabled = locked;
@@ -97,6 +99,159 @@
       input.focus();
     };
   }
+  const visionDialog = $("visionDialog");
+  function updateVision() {
+    const supported = !!session?.vision;
+    $("visionOptions").hidden = !supported;
+    $("visionCapture").disabled = !supported || !!visionJob || !navigator.mediaDevices?.getDisplayMedia;
+    $("visionFile").disabled = !supported || !!visionJob;
+    $("visionSend").disabled = !supported || !!visionJob || !visionDraft ||
+      !$("visionQuestion").value.trim() || busy;
+    $("visionPreview").hidden = !visionDraft;
+    if (visionDraft) $("visionPreview").src = visionDraft;
+    else $("visionPreview").removeAttribute("src");
+  }
+  function stopVisionJob(job) {
+    job?.stream?.getTracks().forEach(track => track.stop());
+    if (job?.video) {
+      job.video.pause();
+      job.video.srcObject = null;
+    }
+  }
+  function discardVision(message = "No screenshot selected.") {
+    stopVisionJob(visionJob);
+    visionJob = null;
+    visionDraft = null;
+    $("visionFile").value = "";
+    $("visionStatus").textContent = message;
+    updateVision();
+  }
+  function encodeFrame(source, width, height) {
+    if (!width || !height) throw new Error("No image frame was available.");
+    const scale = Math.min(1, 2048 / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    let image = canvas.toDataURL("image/jpeg", .92);
+    if (image.length > 4 * 1024 * 1024) image = canvas.toDataURL("image/jpeg", .75);
+    canvas.width = canvas.height = 0;
+    if (!image.startsWith("data:image/jpeg;base64,") || image.length > 4 * 1024 * 1024)
+      throw new Error("Screenshot is too large. Choose a smaller image.");
+    return image;
+  }
+  function showVision(image) {
+    visionDraft = image;
+    $("visionStatus").textContent = "Preview only — not shared. Review the image before sending.";
+    updateVision();
+  }
+  $("vision").onclick = () => {
+    if (busy || capture || !session) return;
+    discardVision();
+    $("visionQuestion").value = input.value.trim().slice(0, 2000);
+    $("visionIntro").textContent = session.vision
+      ? "Choose one window or screenshot. Review it before sending. Capture stops after one frame; no audio is captured."
+      : "Screenshot analysis requires ChatGPT plan mode 5 or 6 and a model that supports images.";
+    updateVision();
+    visionDialog.showModal();
+  };
+  $("visionClose").onclick = () => visionDialog.close();
+  visionDialog.addEventListener("close", () => {
+    discardVision();
+    $("visionQuestion").value = "";
+  });
+  $("visionDiscard").onclick = () => discardVision("Screenshot discarded.");
+  $("visionQuestion").addEventListener("input", updateVision);
+  $("visionCapture").onclick = async () => {
+    if (!session?.vision || visionJob || !visionDialog.open) return;
+    discardVision("Choose a window in your browser’s capture picker.");
+    const job = {};
+    visionJob = job;
+    updateVision();
+    let timer;
+    try {
+      job.stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      if (visionJob !== job || !visionDialog.open) return;
+      const video = document.createElement("video");
+      job.video = video;
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = job.stream;
+      await Promise.race([
+        video.play(),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Capture timed out.")), 8000); }),
+      ]);
+      if (visionJob !== job || !visionDialog.open) return;
+      const image = encodeFrame(video, video.videoWidth, video.videoHeight);
+      stopVisionJob(job);
+      showVision(image);
+    } catch (error) {
+      if (visionJob === job) $("visionStatus").textContent = "No screenshot captured. You can choose a saved screenshot instead.";
+    } finally {
+      clearTimeout(timer);
+      stopVisionJob(job);
+      if (visionJob === job) {
+        visionJob = null;
+        updateVision();
+      }
+    }
+  };
+  $("visionFile").onchange = async () => {
+    if (!session?.vision || visionJob || !visionDialog.open) return;
+    const file = $("visionFile").files?.[0];
+    if (!file) return;
+    discardVision("Preparing local preview…");
+    if (!["image/png", "image/jpeg"].includes(file.type) || file.size > 12 * 1024 * 1024) {
+      $("visionStatus").textContent = "Choose a PNG or JPEG screenshot under 12 MB.";
+      return;
+    }
+    const job = {};
+    visionJob = job;
+    updateVision();
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+      if (visionJob !== job || !visionDialog.open) return;
+      showVision(encodeFrame(bitmap, bitmap.width, bitmap.height));
+    } catch (error) {
+      if (visionJob === job) $("visionStatus").textContent = "Could not open this screenshot. Choose another image.";
+    } finally {
+      bitmap?.close();
+      if (visionJob === job) {
+        visionJob = null;
+        updateVision();
+      }
+    }
+  };
+  $("visionSend").onclick = async () => {
+    if ($("visionSend").disabled || !visionDialog.open || !visionDraft || busy || visionJob) return;
+    const question = $("visionQuestion").value.trim();
+    const image = visionDraft;
+    busy = true;
+    visionDialog.close();
+    discardVision();
+    silence();
+    document.body.classList.add("active");
+    $("hero").hidden = true;
+    chat.hidden = false;
+    append("user", "Screenshot question: " + question);
+    const pending = append("pending", "Analyzing the shared screenshot…");
+    controls();
+    try {
+      const result = await postResult("vision", JSON.stringify({question, image, share: true}));
+      pending.remove();
+      append("vision", result.text);
+    } catch (error) {
+      pending.remove();
+      append("error", errorText(error));
+    } finally {
+      busy = false;
+      controls();
+    }
+  };
   function approveAction(action) {
     const dialog = $("actionDialog");
     $("actionDetails").textContent = action.description;
@@ -205,7 +360,7 @@
     if (kind === "user") message.setAttribute("aria-label", "You");
     else {
       const name = document.createElement("strong");
-      name.textContent = kind === "error" ? "Message failed" : kind === "local" ? "OCTOPUS · Local" : "Reef Shark";
+      name.textContent = kind === "error" ? "Message failed" : kind === "local" ? "OCTOPUS · Local" : kind === "vision" ? "CUTTLEFISH · Screenshot analysis" : "Reef Shark";
       message.append(name);
     }
     message.append(document.createTextNode(value));
@@ -405,7 +560,7 @@
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && capture) cancel("Recording discarded when the window was hidden.");
   });
-  window.addEventListener("pagehide", () => { cancel(); silence(); });
+  window.addEventListener("pagehide", () => { cancel(); silence(); discardVision(); });
 
   async function init() {
     const response = await fetch("/api/session");
@@ -424,7 +579,7 @@
     $("liveHelp").hidden = session.live;
     $("planHelp").hidden = !session.chatgpt;
     $("voiceHelp").hidden = session.voice;
-    $("voiceCmd").textContent = (session.chatgpt ? 'uv run --with "PyJWT[crypto]" --with pywin32 --extra speech python -m reef.desktop --voice' : "uv run --extra speech python -m reef.desktop --voice") +
+    $("voiceCmd").textContent = (session.chatgpt ? 'uv run --with "PyJWT[crypto]" --with pywin32 --with pillow --extra speech python -m reef.desktop --voice' : "uv run --extra speech python -m reef.desktop --voice") +
       (session.chatgpt ? " --chatgpt" : session.live ? " --live" : "");
     $("micInfo").textContent = !supportsMic
       ? "This browser cannot record microphone audio. Try a recent version of Edge or Chrome."

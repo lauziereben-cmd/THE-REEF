@@ -4,10 +4,12 @@
 adds local dictation, editable transcripts and optional voice replies.
 **CORAL** supports eligible ChatGPT plan connections, while **OCTOPUS**
 provides local desktop shortcuts with a confirmation for every action.
+**CUTTLEFISH** analyzes a selected screenshot after an explicit share confirmation.
 
 On Windows, open **Start-Reef.cmd** and choose **1** for the Python preview
 or **2** to try dictation with uv. Modes **5–6** use an authorized
-ChatGPT plan. Enable desktop shortcuts under Settings → Octopus. See the [setup guide](THE_REEF.md)
+ChatGPT plan. Use the monitor icon to share one screenshot with a compatible model.
+Enable desktop shortcuts under Settings → Octopus. See the [setup guide](THE_REEF.md)
 for live AI, voice options and privacy details.
 
 ## OpenJarvis foundation

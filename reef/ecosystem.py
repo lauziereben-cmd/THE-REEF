@@ -9,7 +9,7 @@ MODULES = (
     ("OCTOPUS", "Approved local shortcuts", "Available"),
     ("MANTA", "Research", "Planned"),
     ("MARLIN", "Coding", "Planned"),
-    ("CUTTLEFISH", "Creative tools", "Planned"),
+    ("CUTTLEFISH", "On-demand screenshot analysis", "Available"),
     ("JELLYFISH", "Background tasks", "Planned"),
     ("SCHOOL", "Agent coordination", "Planned"),
 )

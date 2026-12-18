@@ -24,21 +24,30 @@ class Element {
   add(option) { this.value = option.value; }
   replaceChildren() { this.children = []; }
   querySelector() { return this.label ??= new Element(); }
-  getContext() { return { clearRect() {}, fillRect() {} }; }
+  getContext() { return { clearRect() {}, fillRect() {}, drawImage() {} }; }
   showModal() { this.open = true; }
   close() { this.open = false; this.onclose?.(); }
   setSelectionRange() {}
   focus() {}
   remove() {}
+  removeAttribute(name) { delete this.attributes[name]; }
+  pause() {}
+  async play() {}
+  get videoWidth() { return 100; }
+  get videoHeight() { return 60; }
+  toDataURL() { return "data:image/jpeg;base64,TEST"; }
 }
 
-async function setup({ voice = true, grant, local = true, action = false } = {}) {
+async function setup({ voice = true, grant, local = true, action = false, vision = false, displayGrant } = {}) {
   const nodes = {};
   for (const [, id] of markup.matchAll(/\bid="([^"]+)"/g)) nodes[id] = new Element();
   const posts = [], utterances = [];
   const track = { stopped: false, stop() { this.stopped = true; } };
   const stream = { getTracks: () => [track] };
   let now = 0, microphoneCount = 0, timeout;
+  const displayTrack = { stops: 0, stop() { this.stops++; } };
+  const displayStream = { getTracks: () => [displayTrack] };
+  let displayCalls = 0;
   const doc = Object.assign(new Element(), {
     body: new Element(), getElementById: id => nodes[id],
     createElement: () => new Element(), createTextNode: value => value,
@@ -66,8 +75,10 @@ async function setup({ voice = true, grant, local = true, action = false } = {})
   const env = {
     document: doc, navigator: { mediaDevices: {
       getUserMedia: async () => { microphoneCount++; return grant ? grant() : stream; },
+      getDisplayMedia: async options => { displayCalls++; assert.equal(options.audio, false); return displayGrant ? displayGrant(displayStream) : displayStream; },
     } },
     Blob, AbortSignal, MediaRecorder: Recorder, speechSynthesis: synthesis,
+    createImageBitmap: async () => ({width:100, height:60, close(){}}),
     SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
     Option: class { constructor(text, value) { this.value = value; } },
     performance: { now: () => now },
@@ -76,8 +87,9 @@ async function setup({ voice = true, grant, local = true, action = false } = {})
     requestAnimationFrame() {}, cancelAnimationFrame() {}, addEventListener() {},
     async fetch(url, options) {
       if (!options) return { ok: true, json: async () =>
-        ({ voice, live: true, modules: [], limit: 16000, token: "test" }) };
+        ({ voice, vision, live: true, modules: [], limit: 16000, token: "test" }) };
       posts.push({ url, ...options });
+      if (url.endsWith("/vision")) return {ok:true, json: async () => ({text:"Screenshot analysis"})};
       if (action && url.endsWith("octopus/settings")) return { ok: true, json: async () =>
         ({ enabled: JSON.parse(options.body).enabled }) };
       if (action && url.endsWith("chat") && JSON.parse(options.body).text === "open calculator")
@@ -92,7 +104,7 @@ async function setup({ voice = true, grant, local = true, action = false } = {})
   env.window = env;
   runInNewContext(source, env);
   await tick();
-  return { nodes, track, stream, doc, posts, utterances,
+  return { nodes, track, stream, doc, posts, utterances, displayTrack, displayCalls: () => displayCalls,
     count: () => microphoneCount, advance(ms) { now += ms; }, timer: () => timeout };
 }
 
@@ -219,4 +231,52 @@ test("Octopus cancel never sends an approval", async () => {
   ui.nodes.actionCancel.onclick();
   await submission;
   assert.deepEqual(JSON.parse(ui.posts.at(-1).body), { id: "test-approval", approve: false });
+});
+
+
+test("Cuttlefish no upload until preview and explicit Share once", async () => {
+  const ui = await setup({vision:true});
+  ui.nodes.vision.onclick();
+  await ui.nodes.visionCapture.onclick();
+  assert.equal(ui.displayCalls(), 1);
+  assert.ok(ui.displayTrack.stops >= 1);
+  assert.equal(ui.posts.length, 0);
+  assert.equal(ui.nodes.visionPreview.hidden, false);
+  ui.nodes.visionQuestion.value = "What does this error mean?";
+  ui.nodes.visionQuestion.oninput();
+  assert.equal(ui.nodes.visionSend.disabled, false);
+  await ui.nodes.visionSend.onclick();
+  assert.equal(ui.posts.length, 1);
+  assert.equal(ui.posts[0].url, "/api/vision");
+  assert.deepEqual(JSON.parse(ui.posts[0].body), {question:"What does this error mean?", image:"data:image/jpeg;base64,TEST",share:true});
+  assert.equal(ui.nodes.visionPreview.hidden, true);
+  ui.nodes.message.value = "What is math?";
+  ui.nodes.message.oninput();
+  await ui.nodes.composer.onsubmit({preventDefault(){}});
+  assert.deepEqual(JSON.parse(ui.posts.at(-1).body).history, []);
+});
+
+test("Cuttlefish closing during picker prevents later capture or upload", async () => {
+  let grant;
+  const ui = await setup({vision:true, displayGrant: stream => new Promise(resolve => { grant = () => resolve(stream); })});
+  ui.nodes.vision.onclick();
+  const capture = ui.nodes.visionCapture.onclick();
+  await tick();
+  ui.nodes.visionClose.onclick();
+  grant();
+  await capture;
+  assert.ok(ui.displayTrack.stops >= 1);
+  assert.equal(ui.nodes.visionPreview.hidden, true);
+  assert.equal(ui.posts.length, 0);
+});
+
+test("Cuttlefish saved screenshot stays local on discard", async () => {
+  const ui = await setup({vision:true});
+  ui.nodes.vision.onclick();
+  ui.nodes.visionFile.files = [{type:"image/png",size:200}];
+  await ui.nodes.visionFile.onchange();
+  assert.equal(ui.nodes.visionPreview.hidden, false);
+  ui.nodes.visionDiscard.onclick();
+  assert.equal(ui.nodes.visionPreview.hidden, true);
+  assert.equal(ui.posts.length, 0);
 });

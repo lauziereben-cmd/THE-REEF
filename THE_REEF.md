@@ -2,7 +2,8 @@
 
 Reef Shark is a desktop chat interface for this OpenJarvis fork. Dolphin
 provides on-demand microphone dictation and optional spoken replies. OCTOPUS
-provides opt-in, approved local desktop shortcuts.
+provides opt-in, approved local desktop shortcuts. CUTTLEFISH analyzes one
+explicitly shared screenshot using the active ChatGPT plan connection.
 
 ## Start on Windows
 
@@ -15,8 +16,8 @@ that contains this file, then double-click **Start-Reef.cmd**.
 | 2 | Preview with local dictation | uv and the speech dependencies |
 | 3 | Live chat with local dictation | uv, speech dependencies and a configured OpenJarvis engine |
 | 4 | Live chat with microphone access disabled | uv and a configured OpenJarvis engine |
-| 5 | ChatGPT plan with local dictation | uv, speech dependencies, an eligible ChatGPT account |
-| 6 | ChatGPT plan without microphone | uv and an eligible ChatGPT account |
+| 5 | ChatGPT plan with local dictation and screenshot analysis | uv, speech dependencies, Pillow, an eligible ChatGPT account |
+| 6 | ChatGPT plan and screenshot analysis without microphone | uv, Pillow, an eligible ChatGPT account |
 
 The launcher opens a separate Microsoft Edge window where available and
 otherwise uses your default browser. Keep the terminal open. Closing the
@@ -44,7 +45,7 @@ This shares your existing plan's usage allowance, not unlimited additional reque
 
 ### Privacy and account controls
 
-Only your submitted ordinary chat messages and up to three recent chat exchanges go to OpenAI. Recognized OCTOPUS commands and action results stay local. Dictation remains local. The Responses request disables storage and tools; OpenAI's own terms and policies still govern data handling. The app does not access your existing ChatGPT history or memories.
+Only your submitted ordinary chat messages and up to three recent chat exchanges go to OpenAI. Recognized OCTOPUS commands and action results stay local. CUTTLEFISH sends a screenshot and its separate question only when you explicitly choose Share once & analyze. Dictation remains local. The Responses request disables storage and tools; OpenAI's own terms and policies still govern data handling. The app does not access your existing ChatGPT history or memories.
 
 The launcher stores an installation ID, verified account registration, email, tokens, scope and expiry in your local user profile (Windows: `%LOCALAPPDATA%/THE-REEF/chatgpt.dat`, encrypted with Windows DPAPI; other platforms: `~/.config/the-reef/chatgpt.dat`, owner-only file permissions). It does not expose credentials in browser storage or Git. Close the terminal to stop the app. Relaunch mode 5 or 6 and select a saved connection to reconnect or sign out; sign-out attempts server-side revocation before clearing local credentials. You can also manage or disconnect the app in ChatGPT Settings. Never share credentials or transcripts containing private information.
 
@@ -94,9 +95,46 @@ launches are Windows-only. A successful launch request does not guarantee
 the target window appeared.
 
 No arbitrary paths, websites, scripts, terminal commands, keyboard or
-mouse control, file edits/deletion, screen capture or background actions
-are implemented. Screen understanding remains a future feature requiring
-separate explicit capture and sharing consent.
+mouse control, file edits/deletion or background actions are implemented
+by OCTOPUS. Screen understanding uses the separate CUTTLEFISH flow below.
+
+## CUTTLEFISH — screenshot understanding
+
+Use launcher **5** or **6** with an authorized ChatGPT connection and a
+model that accepts image inputs. Image-capable models are subject to account
+and model availability; REEF does not automatically substitute another model.
+The [official plan-sharing documentation](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
+supports image inputs for compatible models; the request follows the
+[Responses image-input format](https://developers.openai.com/api/docs/guides/images-vision).
+
+1. Click the monitor icon beside the microphone in Reef Shark.
+2. Select **Capture window or screen**, then choose the exact window or
+   tab in the browser's permission picker. The app captures one frame and
+   stops the stream. Alternatively, use Windows Snipping Tool or select a
+   saved PNG/JPEG screenshot.
+3. Review the local preview. Close or discard it if it contains private
+   information, passwords, account details, or content you cannot share.
+4. Type a question, for example "What does this error mean?"
+5. Click **Share once & analyze** to send that image and question to OpenAI.
+   The response appears under CUTTLEFISH. Model output never runs OCTOPUS.
+
+If the browser cannot capture a screen or denies permission, use the saved
+screenshot option. The capture picker requires an explicit user click; no
+audio or background capture is requested. The preview stays in browser
+memory until you discard or send it. Closing the dialog cancels pending
+capture and releases any active stream, including late grants.
+
+Images are resized to at most 2048 pixels on either side, converted to JPEG,
+limited to 3 MiB, validated and re-encoded locally to strip metadata. Screenshots
+are sent inline using the Responses API with storage disabled and no tools or
+Files API uploads. Images and answers are not included in ordinary chat history
+and REEF keeps no screenshot archive. The result remains visible until the
+chat is cleared or reloaded. OpenAI's own policies and plan usage limits
+apply to the request. There is no retry or alternate provider fallback.
+
+CUTTLEFISH is a screenshot analyzer, not continuous remote viewing or a
+computer-control agent. Live model image support and actual screen selection
+need validation on the target Windows PC.
 
 ### How data moves
 
@@ -151,7 +189,7 @@ Tkinter is installed. The upstream OpenJarvis UI and commands are unchanged.
 | OCTOPUS | Approved local app, folder and website shortcuts; bounded filename search |
 | MANTA | Planned research |
 | MARLIN | Planned coding assistant |
-| CUTTLEFISH | Planned creative tools |
+| CUTTLEFISH | One-time user-approved screenshot analysis |
 | JELLYFISH | Planned schedules |
 | SCHOOL | Planned agent coordination |
 
@@ -163,8 +201,8 @@ node --test reef/tests/voice.test.cjs
 ```
 
 Use Node 22 or newer for the JavaScript tests. The Python suite exercises the
-local HTTP server, validation, and provider adapters. The JavaScript tests
-simulate microphone, speech synthesis, action approval and UI events. For a hardware check,
+local HTTP server, validation, and provider adapters (the screenshot tests require Pillow). The JavaScript tests
+simulate microphone, speech synthesis, action approval, screenshot consent and UI events. For a hardware check,
 test playback, permission denial, cancellation, transcript accuracy, and
 a live follow-up on the target PC.
 

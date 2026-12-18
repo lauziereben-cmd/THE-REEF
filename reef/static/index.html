@@ -52,6 +52,9 @@
             <span>Voice replies</span>
           </button>
           <div class="buttons">
+            <button class="icon" id="vision" type="button" aria-label="Analyze screenshot with Cuttlefish" title="Analyze screenshot" disabled>
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3M8 11h8M12 7v8"/></svg>
+            </button>
             <button class="icon" id="mic" type="button" aria-label="Dictate with Dolphin" title="Dictate with Dolphin" disabled>
               <svg viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10v1a7 7 0 0 0 14 0v-1m-7 7v4m-3 0h6"/></svg>
             </button>
@@ -120,9 +123,34 @@
         <button class="secondary" id="tryGithub">Open GitHub</button>
         <button class="secondary" id="tryFind">Find files by name</button>
       </div>
-      <p>Supports Windows Calculator, Notepad, Paint, standard folders and selected websites. Filename search reads no file contents. No screen capture, keyboard automation, shell commands, file edits or background actions.</p>
+      <p>Supports Windows Calculator, Notepad, Paint, standard folders and selected websites. Filename search reads no file contents. OCTOPUS cannot capture the screen, run shell commands, edit files or act in the background. Use the separate Cuttlefish screenshot button to analyze an image.</p>
     </div>
     <div id="modules" class="pane" hidden></div>
+  </dialog>
+  <dialog id="visionDialog" aria-labelledby="visionTitle">
+    <div class="dialogHead">
+      <h2 id="visionTitle">Cuttlefish</h2>
+      <button class="icon" id="visionClose" aria-label="Discard screenshot and close">
+        <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p id="visionIntro">Choose one window or screenshot. Review it before sending. Screen capture stops after one frame; no audio is captured.</p>
+    <div id="visionOptions">
+      <div class="shortcuts">
+        <button type="button" class="secondary" id="visionCapture">Capture window or screen</button>
+        <label for="visionFile">Or choose a saved screenshot</label>
+        <input id="visionFile" type="file" accept="image/jpeg,image/png" aria-label="Choose screenshot file">
+      </div>
+      <p id="visionStatus" role="status">No screenshot selected.</p>
+      <img id="visionPreview" alt="Local screenshot preview" hidden>
+      <label for="visionQuestion">What should Reef Shark look at?</label>
+      <textarea id="visionQuestion" maxlength="2000" rows="2" placeholder="What does this error mean?"></textarea>
+      <p class="privacy-note">Only share content you have permission to share. Hide passwords, personal information and other private content first. Sending shares the image and question with OpenAI using your ChatGPT plan.</p>
+      <div class="buttons">
+        <button type="button" class="secondary" id="visionDiscard">Discard</button>
+        <button type="button" class="primary" id="visionSend" disabled>Share once &amp; analyze</button>
+      </div>
+    </div>
   </dialog>
   <dialog id="actionDialog" aria-labelledby="actionTitle">
     <h2 id="actionTitle">Approve desktop action?</h2>

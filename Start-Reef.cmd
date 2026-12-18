@@ -9,8 +9,8 @@ echo    1   Preview using Python - no AI or microphone
 echo    2   Preview with local Dolphin dictation
 echo    3   Live OpenJarvis chat with Dolphin dictation
 echo    4   Live OpenJarvis chat without microphone
-echo    5   ChatGPT plan with Dolphin dictation
-echo    6   ChatGPT plan without microphone
+echo    5   ChatGPT plan with Dolphin and Cuttlefish
+echo    6   ChatGPT plan with Cuttlefish (no microphone)
 echo    Q   Exit
 echo.
 echo    Modes 2-6 use uv and may download packages. Dictation may
@@ -43,10 +43,10 @@ goto check
 uv run python -m reef.desktop --live
 goto check
 :chatgptvoice
-uv run --extra speech --with "PyJWT[crypto]" --with pywin32 python -m reef.desktop --chatgpt --voice
+uv run --extra speech --with "PyJWT[crypto]" --with pywin32 --with pillow python -m reef.desktop --chatgpt --voice
 goto check
 :chatgpt
-uv run --no-project --with "PyJWT[crypto]" --with pywin32 python -m reef.desktop --chatgpt
+uv run --no-project --with "PyJWT[crypto]" --with pywin32 --with pillow python -m reef.desktop --chatgpt
 goto check
 :check
 if not errorlevel 1 goto done
