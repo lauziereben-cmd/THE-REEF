@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .chatgpt import Accounts, ChatGPTProvider, PlanError, select_account
 from .coral import Coral, OpenJarvisProvider, PreviewProvider
+from .cuttlefish import MAX_VISION_REQUEST, VisionError, validate_screenshot
 from .dolphin import AUDIO_FORMATS, MAX_AUDIO_BYTES, Dolphin
 from .ecosystem import MODULES
 from .moray import MAX_MESSAGE_LENGTH, validate_message
@@ -99,6 +100,18 @@ class Session:
                     return 200, self.octopus.resolve(request["id"], request["approve"])
                 except (ValueError, TypeError, KeyError):
                     return 400, {"error": "Invalid OCTOPUS request."}
+            if route == "/api/vision":
+                self.octopus.pending = None
+                if self.chatgpt is None:
+                    return 403, {"error": "CUTTLEFISH requires an authorized ChatGPT plan connection (mode 5 or 6)."}
+                try:
+                    question, image = validate_screenshot(data)
+                except VisionError as exc:
+                    return 400, {"error": str(exc)}
+                reply = self._worker.submit(self.chatgpt.ask_image, question, image).result()
+                if not isinstance(reply, str) or not reply.strip():
+                    return 502, {"error": "No screenshot analysis was returned."}
+                return 200, {"text": reply}
             if route == "/api/chat":
                 try:
                     request = json.loads(data.decode("utf-8"))
@@ -129,6 +142,8 @@ class Session:
             # Provider errors may contain credentials or private request bodies.
             if route == "/api/chat":
                 return 503, {"error": "ChatGPT request failed. Check your connection." if self.chatgpt else "Check your OpenJarvis provider and model."}
+            if route == "/api/vision":
+                return 503, {"error": "Screenshot analysis failed. Check your ChatGPT connection."}
             if route.startswith("/api/octopus/"):
                 return 503, {"error": "Desktop shortcut failed."}
             return 503, {
@@ -185,8 +200,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         mic = "(self)" if self.server.session.voice else "()"
+        display = "(self)" if self.server.session.chatgpt else "()"
         self.send_header(
-            "Permissions-Policy", f"microphone={mic}, camera=(), geolocation=()"
+            "Permissions-Policy", f"microphone={mic}, camera=(), geolocation=(), display-capture={display}"
         )
         self.send_header(
             "Content-Security-Policy",
@@ -215,6 +231,7 @@ class Handler(BaseHTTPRequestHandler):
                 "account": session.chatgpt.profile.get("email") if session.chatgpt else None,
                 "voice": session.voice is not None,
                 "octopus": session.octopus.enabled,
+                "vision": session.chatgpt is not None,
                 "token": self.server.token,
                 "modules": MODULES,
                 "limit": MAX_MESSAGE_LENGTH,
@@ -231,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
             or self.headers.get("X-Reef-Session") != self.server.token
         ):
             return self._respond(403, {"error": "Reopen THE REEF to reconnect."})
-        if self.path not in ("/api/chat", "/api/transcribe", "/api/octopus/settings", "/api/octopus/resolve"):
+        if self.path not in ("/api/chat", "/api/transcribe", "/api/octopus/settings", "/api/octopus/resolve", "/api/vision"):
             return self._respond(404, {"error": "Unknown endpoint."})
         audio = self.path == "/api/transcribe"
         mime = self.headers.get_content_type()
@@ -242,7 +259,7 @@ class Handler(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             size = 0
         json_limit = (MAX_MESSAGE_LENGTH + MAX_CONTEXT) * 6 + 512
-        limit = MAX_AUDIO_BYTES if audio else json_limit
+        limit = MAX_AUDIO_BYTES if audio else MAX_VISION_REQUEST if self.path == "/api/vision" else json_limit
         if (
             "Transfer-Encoding" in self.headers
             or len(self.headers.get_all("Content-Length", [])) != 1

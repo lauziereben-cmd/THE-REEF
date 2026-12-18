@@ -180,3 +180,12 @@ select { background: #102939; border-radius: 9px; padding: 10px; width: 100%; ma
 #actionDetails { color: #edfaff; font-size: 16px; margin: 16px 0; overflow-wrap: anywhere }
 #actionDialog .buttons { justify-content: flex-end; flex-wrap: wrap }
 article.local { border-left: 2px solid var(--sea); padding-left: 13px }
+
+#visionDialog { width: min(680px, 95vw) }
+#visionDialog .buttons { justify-content: flex-end; flex-wrap: wrap }
+#visionDialog .dialogHead { margin-bottom: 12px }
+#visionPreview { display: block; max-width: 100%; width: auto; max-height: 34vh; margin: 0 auto 16px; object-fit: contain; border: 1px solid var(--line); border-radius: 10px }
+#visionQuestion { background: #07131f; border: 1px solid #365563; border-radius: 12px; padding: 10px; width: 100%; margin: 7px 0 13px; resize: vertical; color: inherit }
+#visionFile { width: 100%; color: var(--dim); font-size: 13px; padding: 5px 0 }
+.privacy-note { border-left: 2px solid #d6b27a; padding-left: 10px }
+article.vision { border-left: 2px solid var(--sea); padding-left: 13px }
