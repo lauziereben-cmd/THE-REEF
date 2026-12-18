@@ -271,14 +271,15 @@
     School: "School · Coordination (planned) — fish travel together over the reef.",
   };
   const animalDialog = $("animalDialog");
-  const defaultLook = {nickname:"",color:"natural",size:100,speed:100};
+  const defaultLook = {nickname:"",color:"natural",size:100,speed:100,pattern:"natural"};
   let chosenAnimal = null, savingAppearance = false;
   function readLook() {
     return {nickname:$("animalNickname").value.trim(),color:$("animalColor").value,
-      size:Number($("animalSize").value),speed:Number($("animalSpeed").value)};
+      size:Number($("animalSize").value),speed:Number($("animalSpeed").value),pattern:$("animalPattern").value||"natural"};
   }
   function previewLook() {
     const look = readLook();
+    window.ReefArt?.drawAnimal($("animalPreview"),0,look.pattern);
     $("animalPreview").style.filter = "hue-rotate("+(window.ReefMotion?.colors[look.color]||0)+"deg)";
     $("animalPreview").style.transform = "scale("+look.size/100+")";
     $("animalSizeValue").textContent = look.size+"%";
@@ -287,6 +288,7 @@
   function fillLook(look) {
     $("animalNickname").value=look.nickname;
     $("animalColor").value=look.color;
+    $("animalPattern").value=look.pattern;
     $("animalSize").value=String(look.size);
     $("animalSpeed").value=String(look.speed);
     previewLook();
@@ -324,7 +326,7 @@
     const option=document.createElement("option");option.value=animal;option.textContent=animal==="Shark"?"Reef Shark":animal;$("reefFind").appendChild(option);
   }
   $("reefFind").onchange=()=>{const name=$("reefFind").value;$("reefFind").value="";if(destinations[name])openAnimal(name);};
-  for(const id of ["animalColor","animalSize","animalSpeed"])$(id).oninput=previewLook;
+  for(const id of ["animalColor","animalSize","animalSpeed","animalPattern"])$(id).oninput=previewLook;
   $("animalReset").onclick=()=>{fillLook(defaultLook);return saveLook();};
   $("animalSave").onclick=saveLook;
   $("animalClose").onclick=()=>{if(!savingAppearance)animalDialog.close();};

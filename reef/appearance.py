@@ -6,20 +6,22 @@ import tempfile
 
 SPECIES = frozenset("shark dolphin manta marlin turtle cuttlefish octopus jellyfish remora coral moray school".split())
 COLORS = frozenset(("natural", "lagoon", "violet", "gold", "rose"))
-DEFAULT = {"nickname": "", "color": "natural", "size": 100, "speed": 100}
+PATTERNS = frozenset(("natural", "bands", "speckles", "glow"))
+DEFAULT = {"nickname": "", "color": "natural", "size": 100, "speed": 100, "pattern": "natural"}
 MAX_BYTES = 8192
 
 
 def validate(animal, value):
-    if animal not in SPECIES or not isinstance(value, dict) or set(value) != set(DEFAULT):
+    if animal not in SPECIES or not isinstance(value, dict) or set(value) not in (set(DEFAULT), set(DEFAULT) - {"pattern"}):
         raise ValueError("Invalid animal customization.")
-    nickname, color, size, speed = (value[key] for key in DEFAULT)
+    nickname, color, size, speed = (value[key] for key in ("nickname", "color", "size", "speed"))
+    pattern = value.get("pattern", "natural")
     if (not isinstance(nickname, str) or len(nickname) > 24 or
-            any(not c.isprintable() for c in nickname) or color not in COLORS or
+            any(not c.isprintable() for c in nickname) or color not in COLORS or pattern not in PATTERNS or
             type(size) is not int or not 75 <= size <= 125 or
             type(speed) is not int or not 50 <= speed <= 150):
         raise ValueError("Invalid appearance settings.")
-    return {"nickname": nickname.strip(), "color": color, "size": size, "speed": 100 if animal == "coral" else speed}
+    return {"nickname": nickname.strip(), "color": color, "size": size, "speed": 100 if animal == "coral" else speed, "pattern": pattern}
 
 
 class Appearance:

@@ -142,11 +142,15 @@ need validation on the target Windows PC.
 The home screen is an animated, illustrated coral canyon: twelve organisms move
 through separate habitats, with coral anchored on the floor and Remora following
 Reef Shark. Click an animal (or use **Find an animal**) to see its habitat and
-customize its nickname, color, size and swim speed. Choose **Save appearance** to
+customize its nickname, color, markings, size and swim speed. Choose **Save appearance** to
 keep your settings across restarts, **Reset appearance** to restore the default,
 or **Open module** to use its existing tools. Remora follows the shark's speed;
 coral does not swim. **Pause swimming** freezes motion; reduced-motion preferences
 are respected. Animation stops when the reef is hidden or the window's page is hidden.
+Phase 8 adds individual swimming cycles, drifting bubbles, moving light and rooted
+seagrass. Use **+ / −** to zoom (up to 250%), the arrows to pan, or drag empty water
+while zoomed. The percentage button resets the view. Markings are saved with the
+other appearance settings; older saves retain their settings and default to Natural.
 
 Cosmetic preferences are stored as plain local JSON in
 `%LOCALAPPDATA%/THE-REEF/appearance.json` on Windows

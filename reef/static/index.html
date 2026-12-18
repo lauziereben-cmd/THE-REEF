@@ -35,8 +35,7 @@
   </header>
   <main>
     <section id="reefScene" aria-label="Interactive reef" hidden>
-      <canvas id="reefLandscape" aria-hidden="true"></canvas>
-      <div class="reef-heading"><div><h1>The living reef</h1><p>Choose an animal to explore its habitat and controls.</p></div><div class="reef-tools"><select id="reefFind" aria-label="Find an animal"><option value="">Find an animal</option></select><button id="reefPause" type="button" aria-pressed="false">Pause swimming</button></div></div>
+      <div id="reefWorld"><canvas id="reefLandscape" aria-hidden="true"></canvas><canvas id="reefAmbient" aria-hidden="true" width="800" height="450"></canvas>
       <div class="reef-map">
         <button class="reef-node" id="reefShark" data-name="Reef Shark" type="button"><canvas class="animal-art" data-animal="shark" width="320" height="160" aria-hidden="true"></canvas><span>Reef Shark</span><small>Chat</small></button>
         <button class="reef-node" id="reefDolphin" data-name="Dolphin" type="button"><canvas class="animal-art" data-animal="dolphin" width="320" height="160" aria-hidden="true"></canvas><span>Dolphin</span><small>Voice</small></button>
@@ -50,6 +49,11 @@
         <button class="reef-node" id="reefCoral" data-name="Coral" type="button"><canvas class="animal-art" data-animal="coral" width="320" height="160" aria-hidden="true"></canvas><span>Coral</span><small>AI engine</small></button>
         <button class="reef-node" id="reefMoray" data-name="Moray" type="button"><canvas class="animal-art" data-animal="moray" width="320" height="160" aria-hidden="true"></canvas><span>Moray</span><small>Safety controls</small></button>
         <button class="reef-node" id="reefSchool" data-name="School" type="button"><canvas class="animal-art" data-animal="school" width="320" height="160" aria-hidden="true"></canvas><span>School</span><small>Agents · planned</small></button>
+      </div></div>
+      <div class="reef-heading"><div><h1>The living reef</h1><p>Choose an animal to explore its habitat and controls.</p></div><div class="reef-tools"><select id="reefFind" aria-label="Find an animal"><option value="">Find an animal</option></select><button id="reefPause" type="button" aria-pressed="false">Pause swimming</button></div></div>
+      <div class="reef-camera" aria-label="Reef camera">
+        <button type="button" id="reefZoomOut" aria-label="Zoom out">−</button><button type="button" id="reefResetView" aria-label="Reset reef view">100%</button><button type="button" id="reefZoomIn" aria-label="Zoom in">+</button>
+        <button type="button" id="reefPanLeft" aria-label="Pan left">←</button><button type="button" id="reefPanUp" aria-label="Pan up">↑</button><button type="button" id="reefPanDown" aria-label="Pan down">↓</button><button type="button" id="reefPanRight" aria-label="Pan right">→</button>
       </div>
     </section>
     <section id="hero">
@@ -192,6 +196,7 @@
     <div class="animal-preview"><canvas id="animalPreview" width="320" height="160" aria-hidden="true"></canvas><p id="animalHabitat"></p></div>
     <label for="animalNickname">Nickname</label><input id="animalNickname" maxlength="24" placeholder="Default species name">
     <label for="animalColor">Color</label><select id="animalColor"><option value="natural">Natural</option><option value="lagoon">Lagoon</option><option value="violet">Violet</option><option value="gold">Gold</option><option value="rose">Rose</option></select>
+    <label for="animalPattern">Markings</label><select id="animalPattern"><option value="natural">Natural</option><option value="bands">Bands</option><option value="speckles">Speckles</option><option value="glow">Bioluminescent dots</option></select>
     <label for="animalSize">Size <span id="animalSizeValue"></span></label><input type="range" id="animalSize" min="75" max="125" step="5">
     <label for="animalSpeed">Swim speed <span id="animalSpeedValue"></span></label><input type="range" id="animalSpeed" min="50" max="150" step="10">
     <p id="animalStatus" role="status">Appearance is saved only on this device.</p>

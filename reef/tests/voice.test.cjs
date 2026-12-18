@@ -361,15 +361,17 @@ test("animal customization saves locally and opening planned module makes no AI 
   assert.equal(ui.nodes.animalDialog.open,true);
   ui.nodes.animalNickname.value="Glider";
   ui.nodes.animalColor.value="violet";
+  ui.nodes.animalPattern.value="speckles";
   ui.nodes.animalSize.value="115";
   ui.nodes.animalSpeed.value="80";
   await ui.nodes.animalSave.onclick();
-  assert.deepEqual(JSON.parse(ui.posts[0].body),{animal:"manta",appearance:{nickname:"Glider",color:"violet",size:115,speed:80}});
+  assert.deepEqual(JSON.parse(ui.posts[0].body),{animal:"manta",appearance:{nickname:"Glider",color:"violet",size:115,speed:80,pattern:"speckles"}});
   assert.equal(ui.posts[0].url,"/api/reef/appearance");
   await ui.nodes.animalOpen.onclick();
   assert.equal(ui.nodes.moduleDialog.open,true);
   ui.nodes.moduleClose.onclick();
   ui.nodes.reefManta.onclick();
   assert.equal(ui.nodes.animalNickname.value,"Glider");
+  assert.equal(ui.nodes.animalPattern.value,"speckles");
   assert.equal(ui.posts.length,1);
 });
