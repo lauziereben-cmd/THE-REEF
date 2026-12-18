@@ -256,9 +256,80 @@
     Jellyfish: () => describeModule("Jellyfish · Schedules", "Planned: reminders and scheduled tasks. This module is not active yet."),
     School: () => describeModule("School · Coordination", "Planned: coordinate specialized modules. This module is not active yet."),
   };
-  for (const [animal, handler] of Object.entries(destinations)) {
-    $("reef" + animal).onclick = () => { if (!busy && !capture && session) handler(); };
+  const habitats = {
+    Shark: "Reef Shark · Chat — patrols the open reef channel.",
+    Dolphin: "Dolphin · Voice — swims near the bright surface.",
+    Manta: "Manta · Research (planned) — glides above the reef slope.",
+    Marlin: "Marlin · Coding (planned) — cruises the open upper water.",
+    Turtle: "Turtle · Memory — grazes near the reef and seafloor.",
+    Cuttlefish: "Cuttlefish · Screen analysis — hovers by the coral wall.",
+    Octopus: "Octopus · Desktop control — stays near its rocky shelter.",
+    Jellyfish: "Jellyfish · Schedules (planned) — drifts with the current.",
+    Remora: "Remora · Integrations (planned) — travels beside Reef Shark.",
+    Coral: "Coral · AI engine — anchored on the reef floor.",
+    Moray: "Moray · Safety — shelters inside a rocky crevice.",
+    School: "School · Coordination (planned) — fish travel together over the reef.",
+  };
+  const animalDialog = $("animalDialog");
+  const defaultLook = {nickname:"",color:"natural",size:100,speed:100};
+  let chosenAnimal = null, savingAppearance = false;
+  function readLook() {
+    return {nickname:$("animalNickname").value.trim(),color:$("animalColor").value,
+      size:Number($("animalSize").value),speed:Number($("animalSpeed").value)};
   }
+  function previewLook() {
+    const look = readLook();
+    $("animalPreview").style.filter = "hue-rotate("+(window.ReefMotion?.colors[look.color]||0)+"deg)";
+    $("animalPreview").style.transform = "scale("+look.size/100+")";
+    $("animalSizeValue").textContent = look.size+"%";
+    $("animalSpeedValue").textContent = chosenAnimal==="Coral"?"Anchored":chosenAnimal==="Remora"?"Follows shark":look.speed+"%";
+  }
+  function fillLook(look) {
+    $("animalNickname").value=look.nickname;
+    $("animalColor").value=look.color;
+    $("animalSize").value=String(look.size);
+    $("animalSpeed").value=String(look.speed);
+    previewLook();
+  }
+  function openAnimal(animal) {
+    if(busy||capture||!session||savingAppearance)return;
+    chosenAnimal=animal;
+    const name=animal.toLowerCase();
+    $("animalTitle").textContent=animal==="Shark"?"Reef Shark":animal;
+    $("animalHabitat").textContent=habitats[animal];
+    $("animalPreview").dataset.animal=name;
+    window.ReefArt?.drawAnimal($("animalPreview"));
+    $("animalSpeed").disabled=animal==="Coral"||animal==="Remora";
+    fillLook({...defaultLook,...session.appearance?.[name]});
+    $("animalStatus").textContent=animal==="Remora"?"Remora matches Reef Shark’s swimming speed. Appearance stays on this device.":"Appearance is saved only on this device.";
+    animalDialog.showModal();
+  }
+  async function saveLook() {
+    if(savingAppearance||!chosenAnimal||busy||capture)return;
+    savingAppearance=true;
+    for(const id of ["animalSave","animalOpen","animalClose","animalReset"])$(id).disabled=true;
+    try {
+      const result=await postResult("reef/appearance",JSON.stringify({animal:chosenAnimal.toLowerCase(),appearance:readLook()}));
+      session.appearance=result.appearance;
+      window.ReefMotion?.apply(session.appearance);
+      $("animalStatus").textContent="Appearance saved on this device.";
+    }catch(error){$("animalStatus").textContent=errorText(error);}
+    finally{
+      savingAppearance=false;
+      for(const id of ["animalSave","animalOpen","animalClose","animalReset"])$(id).disabled=false;
+    }
+  }
+  for(const animal of Object.keys(destinations)){
+    $("reef"+animal).onclick=()=>openAnimal(animal);
+    const option=document.createElement("option");option.value=animal;option.textContent=animal==="Shark"?"Reef Shark":animal;$("reefFind").appendChild(option);
+  }
+  $("reefFind").onchange=()=>{const name=$("reefFind").value;$("reefFind").value="";if(destinations[name])openAnimal(name);};
+  for(const id of ["animalColor","animalSize","animalSpeed"])$(id).oninput=previewLook;
+  $("animalReset").onclick=()=>{fillLook(defaultLook);return saveLook();};
+  $("animalSave").onclick=saveLook;
+  $("animalClose").onclick=()=>{if(!savingAppearance)animalDialog.close();};
+  animalDialog.addEventListener("cancel",event=>{if(savingAppearance)event.preventDefault();});
+  $("animalOpen").onclick=()=>{if(!savingAppearance&&chosenAnimal&&!busy&&!capture){animalDialog.close();return destinations[chosenAnimal]();}};
   const visionDialog = $("visionDialog");
   function updateVision() {
     const supported = !!session?.vision;
@@ -727,6 +798,7 @@
     const response = await fetch("/api/session");
     if (!response.ok) throw new Error();
     session = await response.json();
+    window.ReefMotion?.apply(session.appearance || {});
     renderOctopus();
     $("mode").textContent = session.chatgpt ? "ChatGPT plan" : session.live ? "Live mode" : "Preview";
     $("mode").classList.toggle("live", session.live);

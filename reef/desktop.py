@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .appearance import Appearance
 from .chatgpt import Accounts, ChatGPTProvider, PlanError, select_account
 from .coral import Coral, OpenJarvisProvider, PreviewProvider
 from .cuttlefish import MAX_VISION_REQUEST, VisionError, validate_screenshot
@@ -27,6 +28,7 @@ ASSETS = {
     "/reef.css": ("reef.css", "text/css"),
     "/shark.js": ("shark.js", "text/javascript"),
     "/app.js": ("app.js", "text/javascript"),
+    "/reef-motion.js": ("reef-motion.js", "text/javascript"),
     "/reef-art.js": ("reef-art.js", "text/javascript"),
 }
 
@@ -76,6 +78,7 @@ class Session:
         self._busy = threading.Lock()
         self.octopus = Octopus()
         self.turtle = Turtle()
+        self.appearance = Appearance(self.turtle.directory)
 
     def _ask(self, message):
         if self._chat is None:
@@ -89,6 +92,14 @@ class Session:
         if not self._busy.acquire(blocking=False):
             return 409, {"error": "Another request is still running."}
         try:
+            if route == "/api/reef/appearance":
+                try:
+                    payload = json.loads(data.decode("utf-8"))
+                    return 200, {"appearance": self.appearance.save(payload)}
+                except (ValueError, TypeError, KeyError):
+                    return 400, {"error": "Invalid appearance settings."}
+                except OSError:
+                    return 503, {"error": "Appearance could not be saved on this device."}
             if route.startswith("/api/turtle/"):
                 try:
                     payload = json.loads(data.decode("utf-8"))
@@ -248,6 +259,7 @@ class Handler(BaseHTTPRequestHandler):
                 "turtle": session.turtle.enabled,
                 "token": self.server.token,
                 "modules": MODULES,
+                "appearance": session.appearance.read(),
                 "limit": MAX_MESSAGE_LENGTH,
             })
         if self.path not in ASSETS:
@@ -264,7 +276,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._respond(403, {"error": "Reopen THE REEF to reconnect."})
         if self.path not in ("/api/chat", "/api/transcribe", "/api/octopus/settings", "/api/octopus/resolve", "/api/vision",
                              "/api/turtle/settings", "/api/turtle/list", "/api/turtle/save",
-                             "/api/turtle/delete", "/api/turtle/clear"):
+                             "/api/turtle/delete", "/api/turtle/clear", "/api/reef/appearance"):
             return self._respond(404, {"error": "Unknown endpoint."})
         audio = self.path == "/api/transcribe"
         mime = self.headers.get_content_type()
@@ -276,7 +288,8 @@ class Handler(BaseHTTPRequestHandler):
             size = 0
         json_limit = (MAX_MESSAGE_LENGTH + MAX_CONTEXT) * 6 + 512
         limit = (MAX_AUDIO_BYTES if audio else MAX_VISION_REQUEST if self.path == "/api/vision"
-                 else MAX_MEMORY_REQUEST if self.path.startswith("/api/turtle/") else json_limit)
+                 else MAX_MEMORY_REQUEST if self.path.startswith("/api/turtle/")
+                 else 2048 if self.path == "/api/reef/appearance" else json_limit)
         if (
             "Transfer-Encoding" in self.headers
             or len(self.headers.get_all("Content-Length", [])) != 1

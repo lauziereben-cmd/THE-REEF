@@ -17,9 +17,11 @@ class Element {
     this.classList = { toggle() {}, add() {}, remove() {} };
     this.style = {};
     this.attributes = {};
+    this.dataset = {};
   }
   addEventListener(name, callback) { this["on" + name] = callback; }
   setAttribute(name, value) { this.attributes[name] = value; }
+  appendChild(element) { this.children.push(element); }
   append(...elements) { this.children.push(...elements); }
   add(option) { this.value = option.value; }
   replaceChildren() { this.children = []; }
@@ -91,6 +93,7 @@ async function setup({ voice = true, grant, local = true, action = false, vision
       if (!options) return { ok: true, json: async () =>
         ({ voice, vision, live: true, modules: [], limit: 16000, token: "test" }) };
       posts.push({ url, ...options });
+      if (url.endsWith("/reef/appearance")) { const {animal,appearance}=JSON.parse(options.body); return {ok:true,json:async()=>({appearance:{[animal]:appearance}})}; }
       if (memory && url.includes("/turtle/")) {
         const body = JSON.parse(options.body);
         if (url.endsWith("settings")) return {ok:true,json:async()=>({enabled:body.enabled,records:body.enabled?memoryRecords:[]})};
@@ -295,18 +298,22 @@ test("reef home opens real modules and keeps composer chat available", async () 
   const ui = await setup({vision:true});
   assert.equal(ui.nodes.reefScene.hidden, false);
   ui.nodes.reefShark.onclick();
+  await ui.nodes.animalOpen.onclick();
   assert.equal(ui.nodes.hero.hidden, false);
   assert.equal(ui.nodes.reefScene.hidden, true);
   ui.nodes.reefHome.onclick();
   assert.equal(ui.nodes.reefScene.hidden, false);
   ui.nodes.reefDolphin.onclick();
+  await ui.nodes.animalOpen.onclick();
   assert.equal(ui.nodes.audio.hidden, false);
   assert.equal(ui.nodes.panel.open, true);
   ui.nodes.close.onclick();
   ui.nodes.reefCuttlefish.onclick();
+  await ui.nodes.animalOpen.onclick();
   assert.equal(ui.nodes.visionDialog.open, true);
   ui.nodes.visionClose.onclick();
   ui.nodes.reefManta.onclick();
+  await ui.nodes.animalOpen.onclick();
   assert.match(ui.nodes.moduleDescription.textContent, /not active/);
   assert.equal(ui.posts.length, 0);
 });
@@ -314,6 +321,7 @@ test("reef home opens real modules and keeps composer chat available", async () 
 test("Turtle stores only explicit records and shares only through user draft", async () => {
   const ui = await setup({memory:true});
   await ui.nodes.reefTurtle.onclick();
+  await ui.nodes.animalOpen.onclick();
   assert.equal(ui.nodes.turtleContent.hidden, true);
   await ui.nodes.turtleToggle.onclick();
   ui.nodes.turtleNew.onclick();
@@ -337,6 +345,7 @@ test("Turtle chat save requires review and excludes local actions", async () => 
   await ui.nodes.composer.onsubmit({preventDefault(){}});
   ui.nodes.reefHome.onclick();
   await ui.nodes.reefTurtle.onclick();
+  await ui.nodes.animalOpen.onclick();
   await ui.nodes.turtleToggle.onclick();
   ui.nodes.turtleSaveChat.onclick();
   assert.match(ui.nodes.turtleBody.value, /What is math/);
@@ -344,4 +353,23 @@ test("Turtle chat save requires review and excludes local actions", async () => 
   await ui.nodes.turtleSave.onclick();
   assert.equal(ui.posts.at(-1).url, "/api/turtle/save");
   assert.equal(JSON.parse(ui.posts.at(-1).body).kind, "chat");
+});
+
+test("animal customization saves locally and opening planned module makes no AI request", async () => {
+  const ui=await setup();
+  ui.nodes.reefManta.onclick();
+  assert.equal(ui.nodes.animalDialog.open,true);
+  ui.nodes.animalNickname.value="Glider";
+  ui.nodes.animalColor.value="violet";
+  ui.nodes.animalSize.value="115";
+  ui.nodes.animalSpeed.value="80";
+  await ui.nodes.animalSave.onclick();
+  assert.deepEqual(JSON.parse(ui.posts[0].body),{animal:"manta",appearance:{nickname:"Glider",color:"violet",size:115,speed:80}});
+  assert.equal(ui.posts[0].url,"/api/reef/appearance");
+  await ui.nodes.animalOpen.onclick();
+  assert.equal(ui.nodes.moduleDialog.open,true);
+  ui.nodes.moduleClose.onclick();
+  ui.nodes.reefManta.onclick();
+  assert.equal(ui.nodes.animalNickname.value,"Glider");
+  assert.equal(ui.posts.length,1);
 });

@@ -2,11 +2,13 @@
 
 import json
 import threading
+import tempfile
 import unittest
 from http.client import HTTPConnection
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from reef.appearance import Appearance, DEFAULT
 from reef.desktop import ASSETS, ReefServer, Session, chat_prompt
 from reef.dolphin import MAX_AUDIO_BYTES, Dolphin
 from reef.moray import MAX_MESSAGE_LENGTH
@@ -78,6 +80,17 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(result[0], 415)
         data = json.dumps({"text": "a" * (MAX_MESSAGE_LENGTH + 1)}).encode()
         self.assertEqual(self.request("/api/chat", data)[0], 400)
+
+    def test_appearance_is_local_and_requires_token(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.session.appearance = Appearance(directory)
+            data = json.dumps({"animal": "shark", "appearance": dict(DEFAULT, nickname="Mako")})
+            self.assertEqual(self.request("/api/reef/appearance", data, **{"X-Reef-Session": "invalid"})[0], 403)
+            self.assertEqual(self.request("/api/reef/appearance", data)[0], 200)
+            session = json.loads(self.request("/api/session")[2])
+            self.assertEqual(session["appearance"]["shark"]["nickname"], "Mako")
+            self.assertIsNone(self.session._chat)
+            self.assertEqual(self.request("/api/reef/appearance", b"{}")[0], 400)
 
     def test_voice_is_opt_in(self):
         headers = {"Content-Type": "audio/webm"}
