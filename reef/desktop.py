@@ -17,6 +17,7 @@ from .coral import Coral, OpenJarvisProvider, PreviewProvider
 from .dolphin import AUDIO_FORMATS, MAX_AUDIO_BYTES, Dolphin
 from .ecosystem import MODULES
 from .moray import MAX_MESSAGE_LENGTH, validate_message
+from .octopus import Action, ActionError, Octopus, parse_command
 
 STATIC = Path(__file__).with_name("static")
 ASSETS = {
@@ -41,7 +42,7 @@ def chat_prompt(data, live):
         raise ValueError("Invalid history")
     name = (
         "You are Reef Shark, the chat assistant in THE REEF. "
-        "You can only respond with text. You cannot take desktop actions."
+        "You can only respond with text. OCTOPUS handles explicit local shortcuts separately; your reply cannot execute any action."
     )
     prompt = f"User: {message}\nReef Shark:"
     if len(name) + len(prompt) + 2 > MAX_MESSAGE_LENGTH:
@@ -70,6 +71,7 @@ class Session:
         self._chat = Coral(chatgpt) if chatgpt else None
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="coral")
         self._busy = threading.Lock()
+        self.octopus = Octopus()
 
     def _ask(self, message):
         if self._chat is None:
@@ -83,8 +85,29 @@ class Session:
         if not self._busy.acquire(blocking=False):
             return 409, {"error": "Another request is still running."}
         try:
+            if route in ("/api/octopus/settings", "/api/octopus/resolve"):
+                try:
+                    request = json.loads(data.decode("utf-8"))
+                    if not isinstance(request, dict):
+                        raise ValueError()
+                    if route.endswith("/settings"):
+                        if set(request) != {"enabled"}:
+                            raise ValueError()
+                        return 200, self.octopus.set_enabled(request["enabled"])
+                    if set(request) != {"id", "approve"}:
+                        raise ValueError()
+                    return 200, self.octopus.resolve(request["id"], request["approve"])
+                except (ValueError, TypeError, KeyError):
+                    return 400, {"error": "Invalid OCTOPUS request."}
             if route == "/api/chat":
                 try:
+                    request = json.loads(data.decode("utf-8"))
+                    command = parse_command(validate_message(request["text"]))
+                    self.octopus.pending = None
+                    if isinstance(command, Action):
+                        return 200, self.octopus.propose(command)
+                    if isinstance(command, str):
+                        return 200, {"text": command, "local": True}
                     message = chat_prompt(data, self.live)
                 except (ValueError, TypeError, KeyError):
                     return 400, {"error": "Enter a message of 1 to 16,000 characters."}
@@ -98,12 +121,16 @@ class Session:
                     return 422, {"error": "No words detected. Please record again."}
                 return 200, {"text": transcript}
             return 403, {"error": "DOLPHIN dictation is disabled for this session."}
+        except ActionError as exc:
+            return 400, {"error": str(exc)}
         except PlanError as exc:
             return 503, {"error": str(exc)}
         except Exception:
             # Provider errors may contain credentials or private request bodies.
             if route == "/api/chat":
                 return 503, {"error": "ChatGPT request failed. Check your connection." if self.chatgpt else "Check your OpenJarvis provider and model."}
+            if route.startswith("/api/octopus/"):
+                return 503, {"error": "Desktop shortcut failed."}
             return 503, {
                 "error": "Transcription failed. Check speech setup and model download."
             }
@@ -187,6 +214,7 @@ class Handler(BaseHTTPRequestHandler):
                 "model": session.chatgpt.display_name if session.chatgpt else None,
                 "account": session.chatgpt.profile.get("email") if session.chatgpt else None,
                 "voice": session.voice is not None,
+                "octopus": session.octopus.enabled,
                 "token": self.server.token,
                 "modules": MODULES,
                 "limit": MAX_MESSAGE_LENGTH,
@@ -203,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
             or self.headers.get("X-Reef-Session") != self.server.token
         ):
             return self._respond(403, {"error": "Reopen THE REEF to reconnect."})
-        if self.path not in ("/api/chat", "/api/transcribe"):
+        if self.path not in ("/api/chat", "/api/transcribe", "/api/octopus/settings", "/api/octopus/resolve"):
             return self._respond(404, {"error": "Unknown endpoint."})
         audio = self.path == "/api/transcribe"
         mime = self.headers.get_content_type()

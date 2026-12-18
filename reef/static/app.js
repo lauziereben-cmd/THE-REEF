@@ -23,8 +23,9 @@
     $("new").hidden = !chat.children.length && !input.value;
     $("new").disabled = locked;
     $("mic").disabled = locked;
-    $("settings").disabled = !session || !!capture;
-    $("mode").disabled = !session || !!capture;
+    $("settings").disabled = locked;
+    $("octopusToggle").disabled = locked;
+    $("mode").disabled = locked;
     $("read").disabled = !session || !!capture;
     $("read").setAttribute("aria-pressed", String(readReplies));
     $("read").querySelector("span").textContent = readReplies ? "Voice replies on" : "Voice replies";
@@ -35,14 +36,17 @@
     input.style.height = Math.min(input.scrollHeight, 150) + "px";
     controls();
   }
-  async function post(route, body, type = "application/json") {
+  async function postResult(route, body, type = "application/json") {
     const response = await fetch("/api/" + route, {
       method: "POST", headers: { "Content-Type": type, "X-Reef-Session": session.token },
       body, signal: AbortSignal.timeout(180000),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Please try again.");
-    return result.text;
+    return result;
+  }
+  async function post(route, body, type = "application/json") {
+    return (await postResult(route, body, type)).text;
   }
   function errorText(error) {
     if (error.name === "TimeoutError") return "Request timed out. Check the terminal and try again.";
@@ -60,6 +64,50 @@
   document.querySelectorAll("[data-tab]").forEach(button => {
     button.onclick = () => openPane(button.dataset.tab);
   });
+  function renderOctopus() {
+    $("octopusStatus").textContent = session.octopus ? "Enabled for this launch" : "Off";
+    $("octopusToggle").textContent = session.octopus ? "Disable OCTOPUS" : "Enable OCTOPUS";
+    $("octopusToggle").setAttribute("aria-pressed", String(!!session.octopus));
+  }
+  $("octopusToggle").onclick = async () => {
+    if (busy || capture || !session) return;
+    busy = true;
+    controls();
+    try {
+      const result = await postResult("octopus/settings", JSON.stringify({enabled: !session.octopus}));
+      session.octopus = result.enabled;
+      renderOctopus();
+    } catch (error) {
+      $("octopusStatus").textContent = errorText(error);
+    } finally {
+      busy = false;
+      controls();
+    }
+  };
+  for (const [id, command] of [
+    ["tryCalc", "Open calculator"], ["tryNotepad", "Open notepad"],
+    ["tryFiles", "Open documents"], ["tryGithub", "Open github"],
+    ["tryFind", "Find files named "],
+  ]) {
+    $(id).onclick = () => {
+      if (busy || capture) return;
+      panel.close();
+      input.value = command;
+      updateInput();
+      input.focus();
+    };
+  }
+  function approveAction(action) {
+    const dialog = $("actionDialog");
+    $("actionDetails").textContent = action.description;
+    return new Promise(resolve => {
+      let approved = false;
+      $("actionApprove").onclick = () => { approved = true; dialog.close(); };
+      $("actionCancel").onclick = () => dialog.close();
+      dialog.onclose = () => { dialog.onclose = null; resolve(approved); };
+      dialog.showModal();
+    });
+  }
   $("mode").onclick = () => openPane("session");
   $("settings").onclick = () => openPane("audio");
   $("close").onclick = () => panel.close();
@@ -157,7 +205,7 @@
     if (kind === "user") message.setAttribute("aria-label", "You");
     else {
       const name = document.createElement("strong");
-      name.textContent = kind === "error" ? "Message failed" : "Reef Shark";
+      name.textContent = kind === "error" ? "Message failed" : kind === "local" ? "OCTOPUS · Local" : "Reef Shark";
       message.append(name);
     }
     message.append(document.createTextNode(value));
@@ -188,14 +236,20 @@
     input.focus();
     const pending = append("pending", "Working…");
     try {
-      const text = await post("chat", JSON.stringify({ text: message, history }));
-      if (session.live) {
+      let result = await postResult("chat", JSON.stringify({ text: message, history }));
+      if (result.action) {
+        pending.remove();
+        const approved = await approveAction(result.action);
+        result = await postResult("octopus/resolve", JSON.stringify({id: result.action.id, approve: approved}));
+      }
+      const text = result.text;
+      if (session.live && !result.local) {
         history.push({ question: message, answer: text });
         while (history.length > 3 || history.reduce((size, turn) =>
           size + turn.question.length + turn.answer.length + 20, 0) > 6000) history.shift();
       }
       pending.remove();
-      append("assistant", text);
+      append(result.local ? "local" : "assistant", text);
     } catch (error) {
       pending.remove();
       const failed = append("error", errorText(error));
@@ -357,6 +411,7 @@
     const response = await fetch("/api/session");
     if (!response.ok) throw new Error();
     session = await response.json();
+    renderOctopus();
     $("mode").textContent = session.chatgpt ? "ChatGPT plan" : session.live ? "Live mode" : "Preview";
     $("mode").classList.toggle("live", session.live);
     $("hint").textContent = session.chatgpt ? "Using your ChatGPT plan · Messages and recent context go to OpenAI." : session.live

@@ -1,7 +1,8 @@
 # THE REEF
 
 Reef Shark is a desktop chat interface for this OpenJarvis fork. Dolphin
-provides on-demand microphone dictation and optional spoken replies.
+provides on-demand microphone dictation and optional spoken replies. OCTOPUS
+provides opt-in, approved local desktop shortcuts.
 
 ## Start on Windows
 
@@ -43,11 +44,11 @@ This shares your existing plan's usage allowance, not unlimited additional reque
 
 ### Privacy and account controls
 
-Only your submitted messages and up to three recent exchanges go to OpenAI. Dictation remains local. The Responses request disables storage and tools; OpenAI's own terms and policies still govern data handling. The app does not access your existing ChatGPT history or memories.
+Only your submitted ordinary chat messages and up to three recent chat exchanges go to OpenAI. Recognized OCTOPUS commands and action results stay local. Dictation remains local. The Responses request disables storage and tools; OpenAI's own terms and policies still govern data handling. The app does not access your existing ChatGPT history or memories.
 
 The launcher stores an installation ID, verified account registration, email, tokens, scope and expiry in your local user profile (Windows: `%LOCALAPPDATA%/THE-REEF/chatgpt.dat`, encrypted with Windows DPAPI; other platforms: `~/.config/the-reef/chatgpt.dat`, owner-only file permissions). It does not expose credentials in browser storage or Git. Close the terminal to stop the app. Relaunch mode 5 or 6 and select a saved connection to reconnect or sign out; sign-out attempts server-side revocation before clearing local credentials. You can also manage or disconnect the app in ChatGPT Settings. Never share credentials or transcripts containing private information.
 
-This integration is currently a draft for local testing. The live OAuth and inference flow has not yet been verified on Windows. See [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) and [usage controls](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites).
+This integration is currently a draft for local testing. The project owner reported successful ChatGPT replies on Windows; broader live OAuth and Windows credential testing is still needed. See [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) and [usage controls](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites).
 
 ## Talk to Reef Shark
 
@@ -61,6 +62,41 @@ This integration is currently a draft for local testing. The live OAuth and infe
    Select **Voice replies** to read new replies aloud. **Read aloud** plays
    a single answer. Use **Stop speaking** or Escape to interrupt playback.
 5. For real model responses, quit the preview and start **5** or **6** for an authorized ChatGPT plan, or **3** after configuring OpenJarvis. Use the plus button to clear the conversation and draft.
+
+## OCTOPUS — local desktop control
+
+Works in every Reef Shark launcher mode, including offline preview. In
+**Settings → Octopus**, select **Enable OCTOPUS**. It starts disabled on
+each server launch. Disabling it cancels any pending action.
+
+Use the composer or Dolphin dictation to enter one of these commands:
+
+| Command | Action |
+| --- | --- |
+| Open calculator / open notepad / open paint | Launch a predefined Windows application |
+| Open documents / open downloads / open desktop | Open a standard folder in Explorer |
+| Open github / open wikipedia / open python docs / open khan academy | Open a predefined HTTPS site |
+| Find files named report | Search filenames containing "report" in the standard Documents, Downloads and Desktop folders |
+| Octopus help | List supported commands |
+
+Review the exact proposed operation in the approval dialog. Choose
+**Approve once** or **Cancel**. Closing the dialog cancels it; approval
+expires after 60 seconds and cannot be reused. A new request replaces a
+previous approval. Typing "yes" into chat does not grant approval.
+
+Commands and local results are distinct from CORAL chat history. Model
+responses cannot trigger actions. Filename search reads names only,
+not contents, skips links, junctions, hidden items and inaccessible
+folders, and stops after 5,000 entries, 25 matches or a best-effort three
+seconds. It searches the standard user-profile folders, not redirected
+or cloud-only folders. Results are not automatically opened. App and folder
+launches are Windows-only. A successful launch request does not guarantee
+the target window appeared.
+
+No arbitrary paths, websites, scripts, terminal commands, keyboard or
+mouse control, file edits/deletion, screen capture or background actions
+are implemented. Screen understanding remains a future feature requiring
+separate explicit capture and sharing consent.
 
 ### How data moves
 
@@ -82,7 +118,8 @@ This integration is currently a draft for local testing. The live OAuth and infe
 - The server binds to 127.0.0.1 on a random port. It checks host, origin
   and a per-launch token on writes. Local processes can reach the server.
   Keep it on a trusted machine. CORAL requests direct text responses with
-  tools and retrieval disabled. No desktop automation is enabled.
+  tools and retrieval disabled. OCTOPUS is an independent local, opt-in
+  shortcut handler requiring one-time approval; it never accepts model output.
 
 ## Command line
 
@@ -108,10 +145,10 @@ Tkinter is installed. The upstream OpenJarvis UI and commands are unchanged.
 | CORAL | Preview, OpenJarvis and ChatGPT plan provider interface |
 | REEF SHARK | Desktop chat, session controls and animated shark |
 | DOLPHIN | Local dictation, transcript review and voice playback |
-| MORAY | Chat validation and no-tool policy |
+| MORAY | Chat validation; OCTOPUS uses separate approval checks |
 | TURTLE | Planned user-controlled memory |
 | REMORA | Planned integrations |
-| OCTOPUS | Planned workflows |
+| OCTOPUS | Approved local app, folder and website shortcuts; bounded filename search |
 | MANTA | Planned research |
 | MARLIN | Planned coding assistant |
 | CUTTLEFISH | Planned creative tools |
@@ -127,7 +164,7 @@ node --test reef/tests/voice.test.cjs
 
 Use Node 22 or newer for the JavaScript tests. The Python suite exercises the
 local HTTP server, validation, and provider adapters. The JavaScript tests
-simulate microphone, speech synthesis and UI events. For a hardware check,
+simulate microphone, speech synthesis, action approval and UI events. For a hardware check,
 test playback, permission denial, cancellation, transcript accuracy, and
 a live follow-up on the target PC.
 

@@ -171,3 +171,12 @@ select { background: #102939; border-radius: 9px; padding: 10px; width: 100%; ma
   #composer { padding: 11px }
   .identity { display: none }
 }
+
+.tabs { flex-wrap: wrap }
+.octopus-toggle { gap: 12px; margin: 0 0 24px; padding: 12px; border-radius: 12px; border: 1px solid var(--line) }
+#octopusStatus { color: var(--dim); font-size: 14px }
+#octopusToggle[aria-pressed=true] { border-color: var(--sea); color: var(--sea) }
+.shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px }
+#actionDetails { color: #edfaff; font-size: 16px; margin: 16px 0; overflow-wrap: anywhere }
+#actionDialog .buttons { justify-content: flex-end; flex-wrap: wrap }
+article.local { border-left: 2px solid var(--sea); padding-left: 13px }
