@@ -232,3 +232,16 @@ body.reef-view main { padding: 0 0 12px; justify-content: flex-start }
 .memory-record button { margin: 0 }
 #turtleEditor { border-top: 1px solid var(--line); padding-top: 15px }
 #turtleEditor .buttons { justify-content: flex-end }
+
+#reefWorld { position:absolute; inset:0; transform-origin:center; will-change:transform; }
+#reefAmbient { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.reef-map { z-index:1; }
+.reef-camera { position:absolute; z-index:3; bottom:10px; left:50%; transform:translateX(-50%); display:flex; flex-wrap:nowrap; align-items:center; gap:3px; padding:5px; border:1px solid #a9e8eb55; background:#092638de; border-radius:12px; }
+.reef-camera button { min-width:32px; min-height:30px; border-radius:7px; font-size:16px; padding:2px 6px; }
+.reef-camera button:hover:enabled { background:#9df7ed28; }
+#reefResetView { font-size:12px; min-width:48px; }
+#reefWorld.zoomed { cursor:grab; touch-action:none; }
+#reefWorld.dragging { cursor:grabbing; }
+#animalDialog[open] .animal-preview { animation:reef-arrive .28s ease-out both; }
+@keyframes reef-arrive { from { opacity:.1; transform:scale(.94) } to { opacity:1; transform:scale(1) } }
+@media(prefers-reduced-motion:reduce){#animalDialog[open] .animal-preview{animation:none}}

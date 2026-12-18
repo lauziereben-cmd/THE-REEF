@@ -26,3 +26,11 @@ class AppearanceTests(unittest.TestCase):
             store = Appearance(directory)
             store.file.write_text("broken", encoding="utf-8")
             self.assertEqual(store.read(), {})
+
+    def test_old_appearance_migrates_without_losing_preferences(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Appearance(directory)
+            store.file.write_text('{"shark":{"nickname":"Mako","color":"rose","size":110,"speed":120}}', encoding="utf-8")
+            self.assertEqual(store.read()["shark"], dict(DEFAULT, nickname="Mako", color="rose", size=110, speed=120))
+            with self.assertRaises(ValueError):
+                validate("shark", dict(DEFAULT, pattern="unknown"))
