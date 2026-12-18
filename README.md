@@ -1,3 +1,14 @@
+# THE REEF
+
+**Reef Shark** is a desktop chat assistant built on OpenJarvis. **Dolphin**
+adds local dictation, editable transcripts and optional voice replies.
+
+On Windows, open **Start-Reef.cmd** and choose **1** for the Python preview
+or **2** to try dictation with uv. See the [setup guide](THE_REEF.md)
+for live AI, voice options and privacy details.
+
+## OpenJarvis foundation
+
 <div align="center">
   <img alt="OpenJarvis" src="assets/OpenJarvis_Horizontal_Logo.png" width="400">
 

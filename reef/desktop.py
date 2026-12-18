@@ -1,160 +1,260 @@
-"""REEF SHARK: a small Windows-friendly desktop prototype."""
+"""Launch the REEF SHARK desktop UI on a private loopback port."""
+
 import argparse
-import queue
+import json
+import os
+import secrets
+import subprocess
+import sys
 import threading
-import tkinter as tk
-from tkinter import ttk
+import webbrowser
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 from .coral import Coral, OpenJarvisProvider, PreviewProvider
+from .dolphin import AUDIO_FORMATS, MAX_AUDIO_BYTES, Dolphin
 from .ecosystem import MODULES
-from .moray import MAX_MESSAGE_LENGTH
+from .moray import MAX_MESSAGE_LENGTH, validate_message
 
-BG, PANEL, FG, MUTED, ACCENT = "#081b29", "#102a3b", "#e4f5fa", "#8cb2bf", "#43dbcc"
+STATIC = Path(__file__).with_name("static")
+ASSETS = {
+    "/": ("index.html", "text/html"),
+    "/reef.css": ("reef.css", "text/css"),
+    "/shark.js": ("shark.js", "text/javascript"),
+    "/app.js": ("app.js", "text/javascript"),
+}
 
 
-def run(preview: bool, model: str | None) -> None:
-    window = tk.Tk()
-    window.title("THE REEF · Reef Shark")
-    window.geometry("1000x650")
-    window.minsize(700, 450)
-    window.configure(bg=BG)
-    jobs = queue.Queue()
-    results = queue.Queue()
-    pending = False
+MAX_CONTEXT = 6000
 
-    def worker():
-        coral = None
+
+def chat_prompt(data, live):
+    """Use at most three recent exchanges from this window for follow-ups."""
+    request = json.loads(data.decode("utf-8"))
+    message = validate_message(request["text"])
+    if not live:
+        return message
+    history = request.get("history", [])
+    if not isinstance(history, list) or len(history) > 3:
+        raise ValueError("Invalid history")
+    name = (
+        "You are Reef Shark, the chat assistant in THE REEF. "
+        "You can only respond with text. You cannot take desktop actions."
+    )
+    prompt = f"User: {message}\nReef Shark:"
+    if len(name) + len(prompt) + 2 > MAX_MESSAGE_LENGTH:
+        return message
+    context = ""
+    for turn in reversed(history):
+        question = validate_message(turn["question"])
+        answer = validate_message(turn["answer"])
+        pair = f"User: {question}\nReef Shark: {answer}\n"
+        if len(context) + len(pair) > min(
+            MAX_CONTEXT, MAX_MESSAGE_LENGTH - len(name) - len(prompt) - 2
+        ):
+            break
+        context = pair + context
+    return f"{name}\n\n{context}{prompt}"
+
+
+class Session:
+    """Keep SDK initialization, requests and cleanup on the same thread."""
+
+    def __init__(self, live=False, model=None, voice=False):
+        self.live = live
+        self.model = model
+        self.voice = Dolphin() if voice else None
+        self._chat = None
+        self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="coral")
+        self._busy = threading.Lock()
+
+    def _ask(self, message):
+        if self._chat is None:
+            provider = (
+                OpenJarvisProvider(self.model) if self.live else PreviewProvider()
+            )
+            self._chat = Coral(provider)
+        return self._chat.ask(message)
+
+    def handle(self, route, data, mime):
+        if not self._busy.acquire(blocking=False):
+            return 409, {"error": "Another request is still running."}
         try:
-            coral = Coral(PreviewProvider() if preview else OpenJarvisProvider(model))
-            mode = "Preview mode" if preview else "OpenJarvis provider initialized"
-            results.put(("ready", mode))
-            while True:
-                message = jobs.get()
-                if message is None:
-                    break
+            if route == "/api/chat":
                 try:
-                    results.put(("reply", coral.ask(message)))
-                except Exception:
-                    results.put((
-                        "error",
-                        "Request failed. Check your model configuration and try again.",
-                    ))
+                    message = chat_prompt(data, self.live)
+                except (ValueError, TypeError, KeyError):
+                    return 400, {"error": "Enter a message of 1 to 16,000 characters."}
+                reply = self._worker.submit(self._ask, message).result()
+                if not reply.strip():
+                    return 502, {"error": "Empty model reply. Try again."}
+                return 200, {"text": reply}
+            if route == "/api/transcribe" and self.voice is not None:
+                transcript = self.voice.transcribe(data, mime)
+                if not transcript:
+                    return 422, {"error": "No words detected. Please record again."}
+                return 200, {"text": transcript}
+            return 403, {"error": "DOLPHIN dictation is disabled for this session."}
         except Exception:
-            results.put((
-                "fatal",
-                "Provider unavailable. Check the setup instructions in THE_REEF.md.",
-            ))
+            # Provider errors may contain credentials or private request bodies.
+            if route == "/api/chat":
+                return 503, {"error": "Check your OpenJarvis provider and model."}
+            return 503, {
+                "error": "Transcription failed. Check speech setup and model download."
+            }
         finally:
-            if coral:
-                coral.close()
+            self._busy.release()
 
-    sidebar = tk.Frame(window, bg=PANEL, padx=20, pady=20)
-    sidebar.pack(side="left", fill="y")
-    tk.Label(
-        sidebar, text="THE REEF", font=("Segoe UI", 24, "bold"), bg=PANEL, fg=ACCENT
-    ).pack(anchor="w")
-    tk.Label(sidebar, text="Ecosystem", bg=PANEL, fg=MUTED, pady=15).pack(anchor="w")
-    for name, _, stage in MODULES:
-        tk.Label(
-            sidebar, text=f"{name}  ·  {stage}", bg=PANEL,
-            fg=FG if stage == "Starter" else MUTED, pady=4
-        ).pack(anchor="w")
-
-    main = tk.Frame(window, bg=BG, padx=25, pady=22)
-    main.pack(side="left", expand=True, fill="both")
-    tk.Label(
-        main, text="REEF SHARK", font=("Segoe UI", 23, "bold"), bg=BG, fg=FG
-    ).pack(anchor="w")
-    status = tk.StringVar(
-        value="Connecting..." if not preview else "Starting preview..."
-    )
-    tk.Label(main, textvariable=status, bg=BG, fg=ACCENT).pack(anchor="w", pady=(0, 16))
-    chat = tk.Text(
-        main, wrap="word", state="disabled", bg=PANEL, fg=FG,
-        relief="flat", padx=16, pady=16, font=("Segoe UI", 12)
-    )
-    chat.pack(fill="both", expand=True)
-    chat.tag_configure("speaker", foreground=ACCENT, font=("Segoe UI", 11, "bold"))
-    composer = tk.Frame(main, bg=BG)
-    composer.pack(fill="x", pady=(12, 0))
-    entry = ttk.Entry(composer, font=("Segoe UI", 12))
-    entry.pack(side="left", fill="x", expand=True, ipady=6)
-
-    def append(who, value):
-        chat.configure(state="normal")
-        chat.insert("end", who + "\n", "speaker")
-        chat.insert("end", value + "\n\n")
-        chat.configure(state="disabled")
-        chat.see("end")
-
-    def send(event=None):
-        nonlocal pending
-        if pending or str(button["state"]) == "disabled":
+    def close(self):
+        if self._worker is None:
             return
-        message = entry.get().strip()
-        if not message:
-            return
-        if len(message) > MAX_MESSAGE_LENGTH:
-            status.set("Message is too long.")
-            return
-        entry.delete(0, "end")
-        append("YOU", message)
-        pending = True
-        button.configure(state="disabled")
-        status.set("Working...")
-        jobs.put(message)
 
-    button = ttk.Button(composer, text="Send", command=send, state="disabled")
-    button.pack(side="left", padx=(8, 0))
-    entry.bind("<Return>", send)
+        def finish():
+            if self._chat is not None:
+                self._chat.close()
 
-    def poll():
-        nonlocal pending
         try:
-            while True:
-                kind, value = results.get_nowait()
-                if kind == "ready":
-                    status.set(value)
-                    button.configure(state="normal")
-                elif kind == "fatal":
-                    status.set("Connection unavailable")
-                    append("SYSTEM", value)
-                else:
-                    append("REEF SHARK" if kind == "reply" else "SYSTEM", value)
-                    status.set("Preview mode" if preview else "Ready")
-                    pending = False
-                    button.configure(state="normal")
-        except queue.Empty:
-            pass
-        window.after(100, poll)
+            self._worker.submit(finish).result()
+        finally:
+            self._worker.shutdown()
+            self._worker = None
 
-    def close():
-        jobs.put(None)
-        window.destroy()
 
-    introduction = (
-        "This is an offline interface preview."
-        if preview
-        else (
-            "Messages are sent to your configured OpenJarvis provider. "
-            "Desktop actions and memory retrieval are disabled."
+class ReefServer(ThreadingHTTPServer):
+    daemon_threads = False
+    request_queue_size = 16
+
+    def __init__(self, session, port=0):
+        self.session = session
+        self.token = secrets.token_urlsafe(32)
+        super().__init__(("127.0.0.1", port), Handler)
+        self.host = f"127.0.0.1:{self.server_port}"
+        self.origin = "http://" + self.host
+
+    def server_close(self):
+        super().server_close()
+        self.session.close()
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 15
+
+    def log_message(self, *args):
+        pass
+
+    def _respond(self, status, body, mime="application/json"):
+        if isinstance(body, dict):
+            body = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        mic = "(self)" if self.server.session.voice else "()"
+        self.send_header(
+            "Permissions-Policy", f"microphone={mic}, camera=(), geolocation=()"
         )
-    )
-    append("REEF SHARK", "Welcome to THE REEF. " + introduction)
-    window.protocol("WM_DELETE_WINDOW", close)
-    threading.Thread(target=worker, daemon=True).start()
-    window.after(100, poll)
-    window.mainloop()
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'none'; script-src 'self'; style-src 'self'; "
+            "connect-src 'self'; img-src 'self' data:; "
+            "frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        )
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _same_host(self):
+        return self.headers.get_all("Host") == [self.server.host]
+
+    def do_GET(self):
+        if not self._same_host():
+            return self._respond(403, {"error": "Invalid host."})
+        if self.path == "/api/session":
+            session = self.server.session
+            return self._respond(200, {
+                "live": session.live,
+                "voice": session.voice is not None,
+                "token": self.server.token,
+                "modules": MODULES,
+                "limit": MAX_MESSAGE_LENGTH,
+            })
+        if self.path not in ASSETS:
+            return self._respond(404, {"error": "Unknown endpoint."})
+        filename, mime = ASSETS[self.path]
+        self._respond(200, (STATIC / filename).read_bytes(), mime)
+
+    def do_POST(self):
+        if (
+            not self._same_host()
+            or self.headers.get_all("Origin") != [self.server.origin]
+            or self.headers.get("X-Reef-Session") != self.server.token
+        ):
+            return self._respond(403, {"error": "Reopen THE REEF to reconnect."})
+        if self.path not in ("/api/chat", "/api/transcribe"):
+            return self._respond(404, {"error": "Unknown endpoint."})
+        audio = self.path == "/api/transcribe"
+        mime = self.headers.get_content_type()
+        if mime not in (AUDIO_FORMATS if audio else {"application/json"}):
+            return self._respond(415, {"error": "Unsupported format."})
+        try:
+            size = int(self.headers["Content-Length"])
+        except (TypeError, ValueError):
+            size = 0
+        json_limit = (MAX_MESSAGE_LENGTH + MAX_CONTEXT) * 6 + 512
+        limit = MAX_AUDIO_BYTES if audio else json_limit
+        if (
+            "Transfer-Encoding" in self.headers
+            or len(self.headers.get_all("Content-Length", [])) != 1
+            or not 0 < size <= limit
+        ):
+            return self._respond(413, {"error": "Invalid request length."})
+        data = self.rfile.read(size)
+        if len(data) != size:
+            return self._respond(400, {"error": "Incomplete request."})
+        self._respond(*self.server.session.handle(self.path, data, mime))
+
+
+def open_window(url):
+    if sys.platform == "win32":
+        for folder in ("ProgramFiles(x86)", "ProgramFiles", "LocalAppData"):
+            root = os.environ.get(folder)
+            if not root:
+                continue
+            edge = Path(root) / "Microsoft/Edge/Application/msedge.exe"
+            if edge.is_file():
+                try:
+                    subprocess.Popen([str(edge), "--app=" + url])
+                    return
+                except OSError:
+                    continue
+    webbrowser.open(url)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="THE REEF desktop prototype")
-    parser.add_argument(
-        "--live", action="store_true", help="Use your configured OpenJarvis provider"
-    )
-    parser.add_argument("--model", help="Optional OpenJarvis model override")
+    parser = argparse.ArgumentParser(description="THE REEF desktop assistant")
+    parser.add_argument("--live", action="store_true", help="Use configured OpenJarvis")
+    parser.add_argument("--model", help="Override the configured model in live mode")
+    parser.add_argument("--voice", action="store_true", help="Enable local dictation")
+    parser.add_argument("--no-open", action="store_true", help="Print the URL only")
     args = parser.parse_args()
-    run(not args.live, args.model)
+    if args.voice and not Dolphin.installed():
+        parser.error("Install speech support with uv sync --extra speech first.")
+    session = Session(args.live, args.model, args.voice)
+    with ReefServer(session) as server:
+        print(f"THE REEF is running at {server.origin}/", flush=True)
+        print("Keep this terminal open. Press Ctrl+C here to stop.", flush=True)
+        if not args.no_open:
+            open_window(server.origin + "/")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
 
 
 if __name__ == "__main__":

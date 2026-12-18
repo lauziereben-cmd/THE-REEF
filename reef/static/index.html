@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reef Shark · THE REEF</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/reef.css">
+  <script defer src="/shark.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 42 36" aria-hidden="true" class="mark">
+        <path d="M2 25C14 20 15 9 32 3c-5 6-7 13-4 18 5 0 8-1 12-3-5 6-11 8-19 7-7-1-11-2-19 0Z"/>
+        <path d="M1 30c8-4 14-3 20-2s11 0 17-3c-5 6-11 9-20 7S7 29 1 30Z"/>
+      </svg>
+      THE REEF
+    </div>
+    <nav aria-label="Session controls">
+      <button id="mode" class="mode" title="Session details" disabled>Connecting</button>
+      <button class="icon" id="new" title="Clear chat" aria-label="Clear chat" hidden>
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="icon" id="settings" title="Settings" aria-label="Settings" disabled>
+        <svg viewBox="0 0 24 24"><path d="m10 3 .5-1h3l.9 2.5 2 .9 2.5-1 2 2.6-1.2 2.2.6 2.2 2 1.5-.8 3.1-2.6.3-1.5 1.8.2 2.6-3 1.2-1.8-1.8-2.2-.1-1.9 1.7-3-1.5.3-2.5-1.4-1.9-2.5-.5-.6-3.1 2.1-1.4.7-2.2-1-2.3L6 4l2.4 1Z"/><circle cx="12" cy="12" r="3.3"/></svg>
+      </button>
+    </nav>
+  </header>
+  <main>
+    <section id="hero">
+      <canvas id="shark" aria-hidden="true"></canvas>
+      <div class="identity"><span>Reef Shark</span></div>
+      <h1>How can I help?</h1>
+    </section>
+    <section id="chat" aria-label="Chat" role="log" aria-live="polite" tabindex="0" hidden></section>
+    <div class="dock">
+      <div class="notice" role="status" id="notice" hidden></div>
+      <form id="composer">
+        <textarea rows="1" maxlength="16000" id="message" aria-label="Message Reef Shark"
+          placeholder="Message Reef Shark…" disabled></textarea>
+        <div id="recording" hidden>
+          <span class="pulse"></span><span id="elapsed">00:00</span>
+          <canvas id="meter" width="520" height="64" aria-hidden="true"></canvas>
+          <button type="button" id="discard" class="textbtn">Cancel</button>
+          <button type="button" id="finish" class="primary">Done</button>
+        </div>
+        <div class="actions" id="actions">
+          <button class="read" id="read" type="button" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24"><path d="M3 10v4M7.5 6v12M12 2v20M16.5 7v10M21 10v4"/></svg>
+            <span>Voice replies</span>
+          </button>
+          <div class="buttons">
+            <button class="icon" id="mic" type="button" aria-label="Dictate with Dolphin" title="Dictate with Dolphin" disabled>
+              <svg viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10v1a7 7 0 0 0 14 0v-1m-7 7v4m-3 0h6"/></svg>
+            </button>
+            <button class="icon primary" id="send" type="submit" aria-label="Send message" disabled>
+              <svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
+            </button>
+          </div>
+        </div>
+      </form>
+      <span id="hint"></span>
+    </div>
+  </main>
+  <dialog id="panel" aria-labelledby="title">
+    <div class="dialogHead">
+      <h2 id="title">Settings</h2>
+      <button id="close" class="icon" aria-label="Close settings">
+        <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="tabs">
+      <button data-tab="audio" aria-pressed="true">Dolphin</button>
+      <button data-tab="session" aria-pressed="false">Session</button>
+      <button data-tab="modules" aria-pressed="false">Ecosystem</button>
+    </div>
+    <div id="audio" class="pane">
+      <h3>Dictation</h3>
+      <p id="micInfo"></p>
+      <div id="voiceHelp" hidden>
+        <p>From the project folder, run this command with uv installed. The first run installs the speech dependencies.</p>
+        <code id="voiceCmd"></code>
+      </div>
+      <label for="voices">Local speaking voice</label>
+      <select id="voices"></select>
+      <div class="row">
+        <button id="test" class="secondary">Test voice</button>
+        <span id="voiceStatus" role="status"></span>
+      </div>
+    </div>
+    <div id="session" class="pane" hidden>
+      <h3 id="provider"></h3>
+      <p id="details"></p>
+      <div id="liveHelp">
+        <p>After configuring OpenJarvis, run this in the project folder for live replies and dictation.</p>
+        <code>uv run --extra speech python -m reef.desktop --live --voice</code>
+      </div>
+      <p>This window keeps your chat until you clear or reload it. No tools or desktop actions are enabled.</p>
+    </div>
+    <div id="modules" class="pane" hidden></div>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="clearTitle">
+    <h2 id="clearTitle">Clear this chat?</h2>
+    <p>This removes the messages and draft from this window.</p>
+    <div class="buttons">
+      <button class="secondary" id="keep">Cancel</button>
+      <button class="primary" id="clear">Clear chat</button>
+    </div>
+  </dialog>
+</body>
+</html>

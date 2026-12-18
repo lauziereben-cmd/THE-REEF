@@ -1,8 +1,8 @@
 """Component registry; planned modules do not imply implemented features."""
 MODULES = (
     ("CORAL", "AI provider interface", "Starter"),
-    ("REEF SHARK", "Desktop assistant", "Starter"),
-    ("DOLPHIN", "Voice processing", "Planned"),
+    ("REEF SHARK", "Desktop assistant", "Available"),
+    ("DOLPHIN", "Dictation and local speech", "Available"),
     ("TURTLE", "Memory", "Planned"),
     ("MORAY", "Chat-only policy", "Starter"),
     ("REMORA", "Integrations", "Planned"),

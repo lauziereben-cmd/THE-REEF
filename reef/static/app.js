@@ -1,0 +1,393 @@
+"use strict";
+(() => {
+  const $ = id => document.getElementById(id);
+  const input = $("message"), chat = $("chat"), panel = $("panel");
+  const synth = window.speechSynthesis;
+  const availableFormats = ["audio/webm", "audio/ogg", "audio/mp4"];
+  const format = window.MediaRecorder &&
+    availableFormats.find(mime => MediaRecorder.isTypeSupported(mime));
+  const supportsMic = Boolean(navigator.mediaDevices?.getUserMedia && format);
+  let session, capture, speaking, localVoices = [];
+  let readReplies = false, busy = false;
+  const history = [];
+
+  function notice(text = "", error = false) {
+    $("notice").hidden = !text;
+    $("notice").classList.toggle("error", error);
+    $("notice").textContent = text;
+  }
+  function controls() {
+    const locked = busy || !!capture || !session;
+    $("send").disabled = locked || !input.value.trim() || input.value.length > session.limit;
+    input.disabled = !session || !!capture;
+    $("new").hidden = !chat.children.length && !input.value;
+    $("new").disabled = locked;
+    $("mic").disabled = locked;
+    $("settings").disabled = !session || !!capture;
+    $("mode").disabled = !session || !!capture;
+    $("read").disabled = !session || !!capture;
+    $("read").setAttribute("aria-pressed", String(readReplies));
+    $("read").querySelector("span").textContent = readReplies ? "Voice replies on" : "Voice replies";
+    $("send").title = busy ? "Waiting for Reef Shark" : "Send message";
+  }
+  function updateInput() {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 150) + "px";
+    controls();
+  }
+  async function post(route, body, type = "application/json") {
+    const response = await fetch("/api/" + route, {
+      method: "POST", headers: { "Content-Type": type, "X-Reef-Session": session.token },
+      body, signal: AbortSignal.timeout(180000),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Please try again.");
+    return result.text;
+  }
+  function errorText(error) {
+    if (error.name === "TimeoutError") return "Request timed out. Check the terminal and try again.";
+    if (error instanceof TypeError) return "Connection lost. Check that THE REEF is still running.";
+    return error.message;
+  }
+  function openPane(name) {
+    for (const pane of document.querySelectorAll(".pane")) pane.hidden = pane.id !== name;
+    for (const button of document.querySelectorAll("[data-tab]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.tab === name));
+    }
+    if (!panel.open) panel.showModal();
+    panel.scrollTop = 0;
+  }
+  document.querySelectorAll("[data-tab]").forEach(button => {
+    button.onclick = () => openPane(button.dataset.tab);
+  });
+  $("mode").onclick = () => openPane("session");
+  $("settings").onclick = () => openPane("audio");
+  $("close").onclick = () => panel.close();
+  panel.addEventListener("close", () => {
+    if (speaking?.button === $("test")) silence();
+  });
+  $("new").onclick = () => $("confirm").showModal();
+  $("keep").onclick = () => $("confirm").close();
+  $("clear").onclick = () => {
+    silence();
+    $("confirm").close();
+    document.body.classList.remove("active");
+    chat.replaceChildren();
+    history.length = 0;
+    chat.hidden = true;
+    $("hero").hidden = false;
+    input.value = "";
+    notice();
+    updateInput();
+    input.focus();
+  };
+
+  // Exclude network voices. Voice selection and chat are in-memory only.
+  function loadVoices() {
+    const old = $("voices").value;
+    localVoices = (synth?.getVoices() || []).filter(v => v.localService === true);
+    $("voices").replaceChildren();
+    for (const voice of localVoices) {
+      $("voices").add(new Option(voice.name + " (" + voice.lang + ")", voice.voiceURI));
+    }
+    if (localVoices.some(v => v.voiceURI === old)) $("voices").value = old;
+    else {
+      const preferred = localVoices.find(v => v.lang.startsWith("en"));
+      if (preferred) $("voices").value = preferred.voiceURI;
+    }
+    if (!localVoices.length) {
+      $("voices").add(new Option("No local voice available"));
+      readReplies = false;
+      silence();
+    }
+    $("voices").disabled = $("test").disabled = !localVoices.length;
+    $("voiceStatus").textContent = localVoices.length ? "" : "Install a local speech voice or try Edge.";
+    controls();
+  }
+  function silence() {
+    if (speaking) {
+      speaking.button.textContent = speaking.label;
+      speaking = null;
+    }
+    synth?.cancel();
+  }
+  function speak(text, button) {
+    const stop = speaking?.button === button;
+    silence();
+    if (stop) return;
+    const voice = localVoices.find(v => v.voiceURI === $("voices").value);
+    if (!voice) { openPane("audio"); return; }
+    const job = { button, label: button.textContent };
+    speaking = job;
+    button.textContent = "Stop speaking";
+    // Some local engines stop in the middle of very long utterances.
+    const chunks = text.match(/[\s\S]{1,190}(?:\s|$)|[\s\S]{1,190}/gu) || [];
+    function next() {
+      if (speaking !== job) return;
+      if (!chunks.length) { silence(); return; }
+      const utterance = new SpeechSynthesisUtterance(chunks.shift());
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+      job.current = utterance;
+      utterance.onend = next;
+      utterance.onerror = () => {
+        if (speaking !== job) return;
+        silence();
+        if (panel.open) $("voiceStatus").textContent = "Playback failed. Try another voice.";
+        else notice("Playback failed. Try another voice in Settings.", true);
+      };
+      synth.speak(utterance);
+    }
+    next();
+  }
+  $("test").onclick = () => speak("This is Dolphin. Your voice replies are ready.", $("test"));
+  $("voices").onchange = silence;
+  $("read").onclick = () => {
+    if (!localVoices.length) { openPane("audio"); return; }
+    readReplies = !readReplies;
+    if (!readReplies) silence();
+    controls();
+  };
+  synth?.addEventListener("voiceschanged", loadVoices);
+  loadVoices();
+
+  function append(kind, value) {
+    const message = document.createElement("article");
+    message.className = kind;
+    if (kind === "user") message.setAttribute("aria-label", "You");
+    else {
+      const name = document.createElement("strong");
+      name.textContent = kind === "error" ? "Message failed" : "Reef Shark";
+      message.append(name);
+    }
+    message.append(document.createTextNode(value));
+    if (kind === "assistant") {
+      const play = document.createElement("button");
+      play.textContent = "Read aloud";
+      play.onclick = () => { if (!capture) speak(value, play); };
+      message.append(play);
+      if (readReplies) speak(value, play);
+    }
+    chat.append(message);
+    chat.scrollTop = chat.scrollHeight;
+    return message;
+  }
+  $("composer").onsubmit = async event => {
+    event.preventDefault();
+    if ($("send").disabled) return;
+    const message = input.value.trim();
+    busy = true;
+    silence();
+    notice();
+    document.body.classList.add("active");
+    $("hero").hidden = true;
+    chat.hidden = false;
+    input.value = "";
+    append("user", message);
+    updateInput();
+    input.focus();
+    const pending = append("pending", "Working…");
+    try {
+      const text = await post("chat", JSON.stringify({ text: message, history }));
+      if (session.live) {
+        history.push({ question: message, answer: text });
+        while (history.length > 3 || history.reduce((size, turn) =>
+          size + turn.question.length + turn.answer.length + 20, 0) > 6000) history.shift();
+      }
+      pending.remove();
+      append("assistant", text);
+    } catch (error) {
+      pending.remove();
+      const failed = append("error", errorText(error));
+      const restore = document.createElement("button");
+      restore.textContent = "Restore to draft";
+      restore.onclick = () => { if (!capture) insertText(message); };
+      failed.append(restore);
+      chat.scrollTop = chat.scrollHeight;
+    } finally {
+      busy = false;
+      controls();
+    }
+  };
+  input.addEventListener("input", updateInput);
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      if (!$("send").disabled) $("composer").requestSubmit();
+    }
+  });
+  function insertText(value) {
+    input.value = [input.value.trimEnd(), value.trim()].filter(Boolean).join(" ");
+    updateInput();
+    if (input.value.length > session.limit) notice("Shorten the draft to 16,000 characters.", true);
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    input.scrollTop = input.scrollHeight;
+  }
+
+  function release(job) {
+    clearTimeout(job.timeout);
+    cancelAnimationFrame(job.frame);
+    job.stream?.getTracks().forEach(track => track.stop());
+    if (job.context && job.context.state !== "closed") job.context.close().catch(() => {});
+    window.reefLevel = 0;
+  }
+  function resetRecording() {
+    capture = null;
+    $("recording").hidden = true;
+    input.hidden = $("actions").hidden = false;
+    updateInput();
+  }
+  function cancel(message = "", error = false) {
+    const job = capture;
+    if (!job) return;
+    resetRecording();
+    if (job.recorder?.state === "recording") job.recorder.stop();
+    release(job);
+    notice(message, error);
+  }
+  function finish() {
+    const job = capture;
+    if (job?.recorder?.state !== "recording") return;
+    job.finished = true;
+    $("finish").disabled = true;
+    job.recorder.stop();
+    release(job);
+  }
+  function meter(job) {
+    const canvas = $("meter"), ctx = canvas.getContext("2d");
+    const data = new Uint8Array(256);
+    function tick() {
+      if (capture !== job || job.finished) return;
+      const seconds = Math.floor((performance.now() - job.start) / 1000);
+      $("elapsed").textContent = "00:" + String(seconds).padStart(2, "0");
+      if (seconds >= 30) { finish(); return; }
+      job.analyser?.getByteFrequencyData(data);
+      let sum = 0;
+      ctx.clearRect(0, 0, 520, 64);
+      ctx.fillStyle = "#69eddf";
+      for (let i = 0; i < 52; i++) {
+        const height = 3 + data[i] / 4.5;
+        ctx.fillRect(10*i, 32 - height/2, 5, height);
+        sum += data[i];
+      }
+      window.reefLevel = sum / 5000;
+      job.frame = requestAnimationFrame(tick);
+    }
+    tick();
+  }
+  $("mic").onclick = async () => {
+    if (capture || busy) return;
+    if (!session.voice || !supportsMic) { openPane("audio"); return; }
+    silence();
+    const job = { chunks: [], finished: false };
+    capture = job;
+    input.hidden = $("actions").hidden = true;
+    $("recording").hidden = false;
+    $("elapsed").textContent = "00:00";
+    $("meter").getContext("2d").clearRect(0, 0, 520, 64);
+    $("finish").disabled = true;
+    notice("Allow microphone access to dictate. Audio is transcribed locally.");
+    controls();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (capture !== job) { stream.getTracks().forEach(t => t.stop()); return; }
+      job.stream = stream;
+      const recorder = new MediaRecorder(stream, { mimeType: format, audioBitsPerSecond: 64000 });
+      job.recorder = recorder;
+      recorder.ondataavailable = e => { if (capture === job) job.chunks.push(e.data); };
+      recorder.onerror = () => {
+        if (capture === job) cancel("Recording failed. Try your microphone again.", true);
+      };
+      recorder.onstop = async () => {
+        if (capture !== job) return;
+        if (!job.finished) { cancel("Recording interrupted. Try again.", true); return; }
+        const blob = new Blob(job.chunks, { type: format });
+        if (!blob.size || performance.now() - job.start < 350) {
+          cancel("Recording was too short. Please try again.", true);
+          return;
+        }
+        busy = true;
+        resetRecording();
+        input.readOnly = true;
+        notice("Transcribing locally… The first use may download the Whisper model.");
+        try {
+          const result = await post("transcribe", blob, format);
+          notice("Review your transcript before sending.");
+          insertText(result);
+        } catch (error) {
+          notice(errorText(error), true);
+        } finally {
+          input.readOnly = false;
+          busy = false;
+          controls();
+        }
+      };
+      try {
+        job.context = new AudioContext();
+        job.analyser = job.context.createAnalyser();
+        job.analyser.fftSize = 512;
+        job.context.createMediaStreamSource(stream).connect(job.analyser);
+      } catch { /* Dictation also works without a visual meter. */ }
+      recorder.start();
+      job.start = performance.now();
+      job.timeout = setTimeout(finish, 30000);
+      $("finish").disabled = false;
+      notice("Listening · Up to 30 seconds. Select Done to review your words.");
+      meter(job);
+    } catch (error) {
+      if (capture !== job) return;
+      cancel(error.name === "NotAllowedError"
+        ? "Microphone access was denied. You can still type your message."
+        : "Microphone unavailable. Check your input device and permissions.", true);
+    }
+  };
+  $("discard").onclick = () => cancel("Recording discarded.");
+  $("finish").onclick = finish;
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && capture) cancel("Recording discarded.");
+    if (event.key === "Escape" && speaking) silence();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && capture) cancel("Recording discarded when the window was hidden.");
+  });
+  window.addEventListener("pagehide", () => { cancel(); silence(); });
+
+  async function init() {
+    const response = await fetch("/api/session");
+    if (!response.ok) throw new Error();
+    session = await response.json();
+    $("mode").textContent = session.live ? "Live mode" : "Preview";
+    $("mode").classList.toggle("live", session.live);
+    $("hint").textContent = session.live
+      ? "OpenJarvis receives your message and up to three recent exchanges."
+      : "Preview mode echoes your messages. Select Preview for live setup.";
+    $("provider").textContent = session.live ? "OpenJarvis" : "Offline preview";
+    $("details").textContent = session.live
+      ? "Your configured provider may be remote. Each request includes up to three recent exchanges for follow-ups. OpenJarvis may retain telemetry according to your settings."
+      : "The preview echoes what you type. No AI provider receives your messages.";
+    $("liveHelp").hidden = session.live;
+    $("voiceHelp").hidden = session.voice;
+    $("voiceCmd").textContent = "uv run --extra speech python -m reef.desktop --voice" +
+      (session.live ? " --live" : "");
+    $("micInfo").textContent = !supportsMic
+      ? "This browser cannot record microphone audio. Try a recent version of Edge or Chrome."
+      : session.voice
+        ? "Record up to 30 seconds, then edit the transcript. Whisper runs locally and may download its model on first use."
+        : "Dictation is off. Restart with speech enabled to transcribe locally. The first recording may download the Whisper model.";
+    for (const [name, role, stage] of session.modules) {
+      const row = document.createElement("div"), info = document.createElement("div");
+      const description = document.createElement("small"), state = document.createElement("span");
+      row.className = "row";
+      description.textContent = role;
+      info.append(name, description);
+      state.textContent = stage;
+      if (stage === "Planned") state.className = "planned";
+      row.append(info, state);
+      $("modules").append(row);
+    }
+    input.maxLength = session.limit;
+    controls();
+  }
+  init().catch(() => notice("Session unavailable. Restart THE REEF and reopen the window.", true));
+})();
