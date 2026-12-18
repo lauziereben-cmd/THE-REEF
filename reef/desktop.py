@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .chatgpt import Accounts, ChatGPTProvider, PlanError, select_account
 from .coral import Coral, OpenJarvisProvider, PreviewProvider
 from .dolphin import AUDIO_FORMATS, MAX_AUDIO_BYTES, Dolphin
 from .ecosystem import MODULES
@@ -61,11 +62,12 @@ def chat_prompt(data, live):
 class Session:
     """Keep SDK initialization, requests and cleanup on the same thread."""
 
-    def __init__(self, live=False, model=None, voice=False):
-        self.live = live
+    def __init__(self, live=False, model=None, voice=False, chatgpt=None):
+        self.live = live or chatgpt is not None
+        self.chatgpt = chatgpt
         self.model = model
         self.voice = Dolphin() if voice else None
-        self._chat = None
+        self._chat = Coral(chatgpt) if chatgpt else None
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="coral")
         self._busy = threading.Lock()
 
@@ -96,10 +98,12 @@ class Session:
                     return 422, {"error": "No words detected. Please record again."}
                 return 200, {"text": transcript}
             return 403, {"error": "DOLPHIN dictation is disabled for this session."}
+        except PlanError as exc:
+            return 503, {"error": str(exc)}
         except Exception:
             # Provider errors may contain credentials or private request bodies.
             if route == "/api/chat":
-                return 503, {"error": "Check your OpenJarvis provider and model."}
+                return 503, {"error": "ChatGPT request failed. Check your connection." if self.chatgpt else "Check your OpenJarvis provider and model."}
             return 503, {
                 "error": "Transcription failed. Check speech setup and model download."
             }
@@ -179,6 +183,9 @@ class Handler(BaseHTTPRequestHandler):
             session = self.server.session
             return self._respond(200, {
                 "live": session.live,
+                "chatgpt": session.chatgpt is not None,
+                "model": session.chatgpt.display_name if session.chatgpt else None,
+                "account": session.chatgpt.profile.get("email") if session.chatgpt else None,
                 "voice": session.voice is not None,
                 "token": self.server.token,
                 "modules": MODULES,
@@ -238,14 +245,29 @@ def open_window(url):
 
 def main():
     parser = argparse.ArgumentParser(description="THE REEF desktop assistant")
-    parser.add_argument("--live", action="store_true", help="Use configured OpenJarvis")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--live", action="store_true", help="Use configured OpenJarvis")
+    mode.add_argument("--chatgpt", action="store_true", help="Use an authorized ChatGPT plan")
     parser.add_argument("--model", help="Override the configured model in live mode")
     parser.add_argument("--voice", action="store_true", help="Enable local dictation")
     parser.add_argument("--no-open", action="store_true", help="Print the URL only")
     args = parser.parse_args()
     if args.voice and not Dolphin.installed():
         parser.error("Install speech support with uv sync --extra speech first.")
-    session = Session(args.live, args.model, args.voice)
+    provider = None
+    if args.chatgpt:
+        accounts = None
+        try:
+            accounts = Accounts()
+            provider = ChatGPTProvider(accounts, select_account(accounts))
+            provider.choose_model()
+        except (Exception, KeyboardInterrupt) as exc:
+            if accounts:
+                accounts.close()
+            if isinstance(exc, PlanError):
+                parser.exit(1, str(exc) + "\n")
+            parser.exit(1, "ChatGPT setup did not complete. Check the sign-in, network and setup instructions.\n")
+    session = Session(args.live, args.model, args.voice, chatgpt=provider)
     with ReefServer(session) as server:
         print(f"THE REEF is running at {server.origin}/", flush=True)
         print("Keep this terminal open. Press Ctrl+C here to stop.", flush=True)

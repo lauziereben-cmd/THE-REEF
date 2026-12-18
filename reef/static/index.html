@@ -93,7 +93,12 @@
     <div id="session" class="pane" hidden>
       <h3 id="provider"></h3>
       <p id="details"></p>
+      <div id="planHelp" hidden>
+        <p>Using your ChatGPT plan. Reopen the launcher to switch accounts, reconnect, or sign out.</p>
+        <a href="https://chatgpt.com/#settings/Usage" target="_blank" rel="noopener noreferrer">Manage usage</a>
+      </div>
       <div id="liveHelp">
+        <p>Choose mode 5 or 6 in Start-Reef.cmd to use an eligible ChatGPT plan, or configure OpenJarvis.</p>
         <p>After configuring OpenJarvis, run this in the project folder for live replies and dictation.</p>
         <code>uv run --extra speech python -m reef.desktop --live --voice</code>
       </div>
