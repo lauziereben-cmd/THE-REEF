@@ -32,7 +32,7 @@ class Element {
   remove() {}
 }
 
-async function setup({ voice = true, grant, local = true } = {}) {
+async function setup({ voice = true, grant, local = true, action = false } = {}) {
   const nodes = {};
   for (const [, id] of markup.matchAll(/\bid="([^"]+)"/g)) nodes[id] = new Element();
   const posts = [], utterances = [];
@@ -78,6 +78,13 @@ async function setup({ voice = true, grant, local = true } = {}) {
       if (!options) return { ok: true, json: async () =>
         ({ voice, live: true, modules: [], limit: 16000, token: "test" }) };
       posts.push({ url, ...options });
+      if (action && url.endsWith("octopus/settings")) return { ok: true, json: async () =>
+        ({ enabled: JSON.parse(options.body).enabled }) };
+      if (action && url.endsWith("chat") && JSON.parse(options.body).text === "open calculator")
+        return { ok: true, json: async () =>
+          ({ local: true, action: { id: "test-approval", description: "Launch Windows Calculator" } }) };
+      if (action && url.endsWith("octopus/resolve")) return { ok: true, json: async () =>
+        ({ local: true, text: "Local action result" }) };
       return { ok: true, json: async () =>
         ({ text: url.endsWith("chat") ? "Live reply" : "a test phrase" }) };
     },
@@ -178,4 +185,38 @@ test("spoken replies select local voices only and clear resets context", async (
   noLocal.nodes.read.onclick();
   assert.equal(noLocal.nodes.test.disabled, true);
   assert.equal(noLocal.nodes.panel.open, true);
+});
+
+
+test("Octopus waits for explicit approval and keeps local results out of cloud history", async () => {
+  const ui = await setup({ action: true });
+  await ui.nodes.octopusToggle.onclick();
+  assert.equal(ui.nodes.octopusToggle.attributes["aria-pressed"], "true");
+  ui.nodes.message.value = "open calculator";
+  ui.nodes.message.oninput();
+  const submission = ui.nodes.composer.onsubmit({ preventDefault() {} });
+  await tick();
+  assert.equal(ui.nodes.actionDialog.open, true);
+  assert.equal(ui.nodes.actionDetails.textContent, "Launch Windows Calculator");
+  assert.equal(ui.posts.filter(p => p.url.endsWith("octopus/resolve")).length, 0);
+  ui.nodes.actionApprove.onclick();
+  await submission;
+  const approval = ui.posts.find(p => p.url.endsWith("octopus/resolve"));
+  assert.deepEqual(JSON.parse(approval.body), { id: "test-approval", approve: true });
+  ui.nodes.message.value = "What is math?";
+  ui.nodes.message.oninput();
+  await ui.nodes.composer.onsubmit({ preventDefault() {} });
+  const payload = JSON.parse(ui.posts.at(-1).body);
+  assert.deepEqual(payload.history, []);
+});
+
+test("Octopus cancel never sends an approval", async () => {
+  const ui = await setup({ action: true });
+  ui.nodes.message.value = "open calculator";
+  ui.nodes.message.oninput();
+  const submission = ui.nodes.composer.onsubmit({ preventDefault() {} });
+  await tick();
+  ui.nodes.actionCancel.onclick();
+  await submission;
+  assert.deepEqual(JSON.parse(ui.posts.at(-1).body), { id: "test-approval", approve: false });
 });

@@ -74,6 +74,7 @@
     <div class="tabs">
       <button data-tab="audio" aria-pressed="true">Dolphin</button>
       <button data-tab="session" aria-pressed="false">Session</button>
+      <button data-tab="octopus" aria-pressed="false">Octopus</button>
       <button data-tab="modules" aria-pressed="false">Ecosystem</button>
     </div>
     <div id="audio" class="pane">
@@ -102,9 +103,35 @@
         <p>After configuring OpenJarvis, run this in the project folder for live replies and dictation.</p>
         <code>uv run --extra speech python -m reef.desktop --live --voice</code>
       </div>
-      <p>This window keeps your chat until you clear or reload it. No tools or desktop actions are enabled.</p>
+      <p>This window keeps your chat until you clear or reload it. AI replies cannot execute desktop actions. OCTOPUS shortcuts require separate approval.</p>
+    </div>
+    <div id="octopus" class="pane" hidden>
+      <h3>Local desktop control</h3>
+      <p>Allow OCTOPUS to propose shortcuts on this computer. Every action still requires a confirmation. Commands and filename results stay local.</p>
+      <div class="row octopus-toggle">
+        <span id="octopusStatus" role="status">Off</span>
+        <button id="octopusToggle" class="secondary" aria-pressed="false">Enable OCTOPUS</button>
+      </div>
+      <h3>Try a command</h3>
+      <div class="shortcuts" id="shortcuts">
+        <button class="secondary" id="tryCalc">Open Calculator</button>
+        <button class="secondary" id="tryNotepad">Open Notepad</button>
+        <button class="secondary" id="tryFiles">Open Documents</button>
+        <button class="secondary" id="tryGithub">Open GitHub</button>
+        <button class="secondary" id="tryFind">Find files by name</button>
+      </div>
+      <p>Supports Windows Calculator, Notepad, Paint, standard folders and selected websites. Filename search reads no file contents. No screen capture, keyboard automation, shell commands, file edits or background actions.</p>
     </div>
     <div id="modules" class="pane" hidden></div>
+  </dialog>
+  <dialog id="actionDialog" aria-labelledby="actionTitle">
+    <h2 id="actionTitle">Approve desktop action?</h2>
+    <p id="actionDetails"></p>
+    <p>OCTOPUS will run only this action on your computer. Approval expires after 60 seconds.</p>
+    <div class="buttons">
+      <button class="secondary" id="actionCancel" autofocus>Cancel</button>
+      <button class="primary" id="actionApprove">Approve once</button>
+    </div>
   </dialog>
   <dialog id="confirm" aria-labelledby="clearTitle">
     <h2 id="clearTitle">Clear this chat?</h2>

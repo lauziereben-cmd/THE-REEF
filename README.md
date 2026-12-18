@@ -2,9 +2,12 @@
 
 **Reef Shark** is a desktop chat assistant built on OpenJarvis. **Dolphin**
 adds local dictation, editable transcripts and optional voice replies.
+**CORAL** supports eligible ChatGPT plan connections, while **OCTOPUS**
+provides local desktop shortcuts with a confirmation for every action.
 
 On Windows, open **Start-Reef.cmd** and choose **1** for the Python preview
-or **2** to try dictation with uv. See the [setup guide](THE_REEF.md)
+or **2** to try dictation with uv. Modes **5–6** use an authorized
+ChatGPT plan. Enable desktop shortcuts under Settings → Octopus. See the [setup guide](THE_REEF.md)
 for live AI, voice options and privacy details.
 
 ## OpenJarvis foundation
