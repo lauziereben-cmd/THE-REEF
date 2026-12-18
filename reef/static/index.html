@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/reef.css">
   <script defer src="/shark.js"></script>
+  <script defer src="/reef-art.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -19,6 +20,9 @@
       THE REEF
     </div>
     <nav aria-label="Session controls">
+      <button class="icon" id="reefHome" title="Explore the reef" aria-label="Explore the reef" disabled>
+        <svg viewBox="0 0 24 24"><path d="M3 20h18M12 20V4m0 10L5 7m7 10 7-8M5 7V3m14 6V5M5 7H2m17 2h3"/></svg>
+      </button>
       <button id="mode" class="mode" title="Session details" disabled>Connecting</button>
       <button class="icon" id="new" title="Clear chat" aria-label="Clear chat" hidden>
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
@@ -29,6 +33,24 @@
     </nav>
   </header>
   <main>
+    <section id="reefScene" aria-label="Interactive reef" hidden>
+      <canvas id="reefLandscape" aria-hidden="true"></canvas>
+      <div class="reef-heading"><h1>Explore the reef</h1><p>Select an animal to open its module.</p></div>
+      <div class="reef-map">
+        <button class="reef-node" id="reefShark" type="button"><canvas class="animal-art" data-animal="shark" width="320" height="160" aria-hidden="true"></canvas><span>Reef Shark</span><small>Chat</small></button>
+        <button class="reef-node" id="reefDolphin" type="button"><canvas class="animal-art" data-animal="dolphin" width="320" height="160" aria-hidden="true"></canvas><span>Dolphin</span><small>Voice</small></button>
+        <button class="reef-node" id="reefManta" type="button"><canvas class="animal-art" data-animal="manta" width="320" height="160" aria-hidden="true"></canvas><span>Manta</span><small>Research · planned</small></button>
+        <button class="reef-node" id="reefMarlin" type="button"><canvas class="animal-art" data-animal="marlin" width="320" height="160" aria-hidden="true"></canvas><span>Marlin</span><small>Coding · planned</small></button>
+        <button class="reef-node" id="reefTurtle" type="button"><canvas class="animal-art" data-animal="turtle" width="320" height="160" aria-hidden="true"></canvas><span>Turtle</span><small>Memory</small></button>
+        <button class="reef-node" id="reefCuttlefish" type="button"><canvas class="animal-art" data-animal="cuttlefish" width="320" height="160" aria-hidden="true"></canvas><span>Cuttlefish</span><small>Screen analysis</small></button>
+        <button class="reef-node" id="reefOctopus" type="button"><canvas class="animal-art" data-animal="octopus" width="320" height="160" aria-hidden="true"></canvas><span>Octopus</span><small>Desktop control</small></button>
+        <button class="reef-node" id="reefJellyfish" type="button"><canvas class="animal-art" data-animal="jellyfish" width="320" height="160" aria-hidden="true"></canvas><span>Jellyfish</span><small>Schedules · planned</small></button>
+        <button class="reef-node" id="reefRemora" type="button"><canvas class="animal-art" data-animal="remora" width="320" height="160" aria-hidden="true"></canvas><span>Remora</span><small>Integrations · planned</small></button>
+        <button class="reef-node" id="reefCoral" type="button"><canvas class="animal-art" data-animal="coral" width="320" height="160" aria-hidden="true"></canvas><span>Coral</span><small>AI engine</small></button>
+        <button class="reef-node" id="reefMoray" type="button"><canvas class="animal-art" data-animal="moray" width="320" height="160" aria-hidden="true"></canvas><span>Moray</span><small>Safety controls</small></button>
+        <button class="reef-node" id="reefSchool" type="button"><canvas class="animal-art" data-animal="school" width="320" height="160" aria-hidden="true"></canvas><span>School</span><small>Agents · planned</small></button>
+      </div>
+    </section>
     <section id="hero">
       <canvas id="shark" aria-hidden="true"></canvas>
       <div class="identity"><span>Reef Shark</span></div>
@@ -126,6 +148,50 @@
       <p>Supports Windows Calculator, Notepad, Paint, standard folders and selected websites. Filename search reads no file contents. OCTOPUS cannot capture the screen, run shell commands, edit files or act in the background. Use the separate Cuttlefish screenshot button to analyze an image.</p>
     </div>
     <div id="modules" class="pane" hidden></div>
+  </dialog>
+  <dialog id="turtleDialog" aria-labelledby="turtleTitle">
+    <div class="dialogHead">
+      <h2 id="turtleTitle">Turtle · Memory</h2>
+      <button class="icon" id="turtleClose" aria-label="Close memory">
+        <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p>Save only information you choose. Memories stay on this device and are not sent to the model unless you insert one into a chat draft and send it. Do not save passwords or sensitive personal information.</p>
+    <div class="row memory-toggle">
+      <span id="turtleState" role="status">Off</span>
+      <button id="turtleToggle" class="secondary" aria-pressed="false">Enable memory</button>
+    </div>
+    <p id="turtleNotice" role="status"></p>
+    <section id="turtleContent" hidden>
+      <div class="memory-toolbar">
+        <button id="turtleNew" class="secondary">New memory</button>
+        <button id="turtleSaveChat" class="secondary">Save current chat</button>
+        <button id="turtleClear" class="secondary">Delete all</button>
+      </div>
+      <label for="turtleSearch">Search saved records</label>
+      <input id="turtleSearch" type="search" placeholder="Search titles and text">
+      <div id="turtleList" aria-label="Saved memories"></div>
+      <section id="turtleEditor" hidden>
+        <h3 id="turtleEditorTitle">New memory</h3>
+        <label for="turtleKind">Type</label>
+        <select id="turtleKind"><option value="note">Note / preference / project</option><option value="chat">Conversation</option></select>
+        <label for="turtleName">Title</label>
+        <input id="turtleName" maxlength="80" placeholder="Title">
+        <label for="turtleBody">Memory text</label>
+        <textarea id="turtleBody" maxlength="12000" rows="6" placeholder="What should Reef Shark remember?"></textarea>
+        <div class="buttons">
+          <button id="turtleCancel" class="secondary">Cancel</button>
+          <button id="turtleSave" class="primary">Save locally</button>
+        </div>
+      </section>
+    </section>
+  </dialog>
+  <dialog id="moduleDialog" aria-labelledby="moduleTitle">
+    <div class="dialogHead">
+      <h2 id="moduleTitle"></h2>
+      <button id="moduleClose" class="icon" aria-label="Close module details"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <p id="moduleDescription"></p>
   </dialog>
   <dialog id="visionDialog" aria-labelledby="visionTitle">
     <div class="dialogHead">

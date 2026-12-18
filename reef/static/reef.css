@@ -189,3 +189,60 @@ article.local { border-left: 2px solid var(--sea); padding-left: 13px }
 #visionFile { width: 100%; color: var(--dim); font-size: 13px; padding: 5px 0 }
 .privacy-note { border-left: 2px solid #d6b27a; padding-left: 10px }
 article.vision { border-left: 2px solid var(--sea); padding-left: 13px }
+
+/* The reef is a local illustration, not a collection of dashboard cards. */
+body.reef-view main { padding: 0 0 clamp(8px, 2vh, 26px); justify-content: flex-start }
+#reefScene {
+  position: relative; isolation: isolate; overflow: auto; flex: 1; min-height: 0;
+  width: min(1200px, 100% - 28px); margin: 0 auto 15px; border-radius: 24px;
+  border: 1px solid #b3e3f023; box-shadow: 0 18px 80px #0004;
+  display: flex; flex-direction: column; scrollbar-width: thin;
+}
+#reefLandscape {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%;
+  min-height: 100%; object-fit: cover; pointer-events: none;
+}
+.reef-heading { position: relative; padding: 18px clamp(17px, 3vw, 34px) 4px; flex: none }
+.reef-heading h1 { margin: 0 0 3px; font-size: clamp(22px, 3vw, 32px); letter-spacing: -.035em }
+.reef-heading p { margin: 0; color: #bbd8df; font-size: 13px }
+.reef-map { position: relative; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(105px,1fr)); flex: 1; min-height: 350px; gap: 0 5px; padding: 0 12px 15px }
+.reef-node {
+  min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: #f1ffff; border-radius: 17px; border: 1px solid transparent; padding: 2px 5px 5px;
+  text-shadow: 0 2px 8px #020b14; transition: background .2s, border-color .2s, transform .2s;
+}
+.reef-node:hover,.reef-node:focus-visible { border-color: #8beada50; background: #071f2c55; transform: translateY(-3px) }
+.reef-node span { color: #eafaee; font-size: 15px; font-weight: 650; line-height: 1.24 }
+.reef-node small { color: #bdd2d8; line-height: 1.2; font-size: 11px; text-align: center; margin-top: 3px }
+.reef-node .animal-art { object-fit: contain; width: 100%; max-width: 218px; height: auto; max-height: clamp(48px, 10.7vh, 120px); filter: drop-shadow(0 3px 9px #04121c99); animation: reef-drift 7s ease-in-out infinite }
+.reef-node:nth-child(3n+1) .animal-art { animation-delay: -2s }
+.reef-node:nth-child(3n+2) .animal-art { animation-delay: -4s }
+@keyframes reef-drift { 0%,100% { transform: translateY(0) rotate(-1deg) } 50% { transform: translateY(-3px) rotate(1deg) } }
+@media (prefers-reduced-motion: reduce) {.reef-node .animal-art { animation: none }}
+@media (max-width: 680px) {
+  .reef-map { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(4,minmax(105px,1fr)); min-height: 435px; padding: 0 5px 8px }
+  .reef-node .animal-art { max-height: 77px }
+  .reef-node span { font-size: 13px }
+  .reef-node small { font-size: 10px }
+}
+@media (max-height: 650px) and (min-width:681px) {
+  .reef-map { grid-template-rows: repeat(3,minmax(88px,1fr)); min-height: 268px }
+  .reef-node .animal-art { max-height: 54px }
+  .reef-heading { padding-top: 8px }
+}
+#turtleDialog { width: min(680px, 95vw) }
+#turtleDialog .dialogHead { margin-bottom: 12px }
+.memory-toggle { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 14px; gap: 12px }
+.memory-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 14px }
+#turtleSearch, #turtleName, #turtleBody {
+  color: inherit; font: inherit; background: #07131f; border: 1px solid #365563;
+  border-radius: 10px; padding: 9px; width: 100%; margin: 4px 0 12px;
+}
+#turtleBody { resize: vertical; max-height: 220px }
+#turtleList { display: grid; gap: 8px; max-height: 290px; overflow: auto; margin-bottom: 15px }
+.memory-record { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; white-space: normal }
+.memory-record p { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere }
+.memory-record .buttons { flex-wrap: wrap; gap: 6px }
+.memory-record button { margin: 0 }
+#turtleEditor { border-top: 1px solid var(--line); padding-top: 15px }
+#turtleEditor .buttons { justify-content: flex-end }

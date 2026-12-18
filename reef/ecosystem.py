@@ -3,7 +3,7 @@ MODULES = (
     ("CORAL", "AI provider interface", "Starter"),
     ("REEF SHARK", "Desktop assistant", "Available"),
     ("DOLPHIN", "Dictation and local speech", "Available"),
-    ("TURTLE", "Memory", "Planned"),
+    ("TURTLE", "User-managed local memory", "Available"),
     ("MORAY", "Chat validation and approval policy", "Starter"),
     ("REMORA", "Integrations", "Planned"),
     ("OCTOPUS", "Approved local shortcuts", "Available"),

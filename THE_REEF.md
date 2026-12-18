@@ -3,7 +3,8 @@
 Reef Shark is a desktop chat interface for this OpenJarvis fork. Dolphin
 provides on-demand microphone dictation and optional spoken replies. OCTOPUS
 provides opt-in, approved local desktop shortcuts. CUTTLEFISH analyzes one
-explicitly shared screenshot using the active ChatGPT plan connection.
+explicitly shared screenshot using the active ChatGPT plan connection. TURTLE stores
+only user-approved notes and conversations. The illustrated reef is the new home screen.
 
 ## Start on Windows
 
@@ -45,7 +46,7 @@ This shares your existing plan's usage allowance, not unlimited additional reque
 
 ### Privacy and account controls
 
-Only your submitted ordinary chat messages and up to three recent chat exchanges go to OpenAI. Recognized OCTOPUS commands and action results stay local. CUTTLEFISH sends a screenshot and its separate question only when you explicitly choose Share once & analyze. Dictation remains local. The Responses request disables storage and tools; OpenAI's own terms and policies still govern data handling. The app does not access your existing ChatGPT history or memories.
+Only your submitted ordinary chat messages and up to three recent chat exchanges go to OpenAI. Recognized OCTOPUS commands and action results stay local. TURTLE records stay local unless the user inserts one into a draft and sends it. CUTTLEFISH sends a screenshot and its separate question only when you explicitly choose Share once & analyze. Dictation remains local. The Responses request disables storage and tools; OpenAI's own terms and policies still govern data handling. The app does not access your existing ChatGPT history or memories.
 
 The launcher stores an installation ID, verified account registration, email, tokens, scope and expiry in your local user profile (Windows: `%LOCALAPPDATA%/THE-REEF/chatgpt.dat`, encrypted with Windows DPAPI; other platforms: `~/.config/the-reef/chatgpt.dat`, owner-only file permissions). It does not expose credentials in browser storage or Git. Close the terminal to stop the app. Relaunch mode 5 or 6 and select a saved connection to reconnect or sign out; sign-out attempts server-side revocation before clearing local credentials. You can also manage or disconnect the app in ChatGPT Settings. Never share credentials or transcripts containing private information.
 
@@ -136,6 +137,38 @@ CUTTLEFISH is a screenshot analyzer, not continuous remote viewing or a
 computer-control agent. Live model image support and actual screen selection
 need validation on the target Windows PC.
 
+## Explore the reef
+
+The new home screen shows twelve illustrated marine organisms in an underwater habitat.
+Click an animal to open its corresponding module. The reef icon in the top bar returns
+to the habitat; Reef Shark opens the original chat interface. The composer remains
+available on the reef, and selecting an animal does not perform a desktop action.
+Planned modules show their descriptions rather than executing nonexistent tools.
+Artwork is rendered locally; no external image downloads are needed.
+
+## TURTLE — persistent local memory
+
+Click **Turtle** on the reef and choose **Enable memory** for this launch. You can:
+
+- Create a titled note for a preference, project, or other information you choose.
+- Select **Save current chat**, review and edit the recent ordinary chat transcript,
+  then choose **Save locally**. Screenshot analysis and OCTOPUS results are excluded.
+- Search saved titles and text, edit records, or delete individual records or all records.
+- Select **Use in chat** to insert a record into the editable message draft. Nothing is
+  sent to an AI provider until you explicitly send that draft.
+
+Memory is off on each launch and does not automatically save or retrieve information.
+Saved records survive restarts; to view them again, enable TURTLE. Disabling it hides
+the records but does not erase them. The storage file is separate from ChatGPT account
+credentials and is scoped to the local OS user, not to the selected ChatGPT account.
+Windows uses DPAPI protection in modes 5 and 6 (preview requires pywin32 to enable
+memory). Other platforms use an owner-only local file, not encryption. Records are
+stored in `%LOCALAPPDATA%/THE-REEF/turtle.dat` on Windows or
+`~/.config/the-reef/turtle.dat` elsewhere. Don't save passwords or sensitive information.
+The limit is 100 records, each with up to 12,000 characters. The chat editor uses the
+most recent conversation text that fits this limit. Deleted records are removed from
+the active storage file; this is not a guarantee of secure erasure from backups.
+
 ### How data moves
 
 - Microphone access starts only on request. The browser records one clip at
@@ -184,7 +217,7 @@ Tkinter is installed. The upstream OpenJarvis UI and commands are unchanged.
 | REEF SHARK | Desktop chat, session controls and animated shark |
 | DOLPHIN | Local dictation, transcript review and voice playback |
 | MORAY | Chat validation; OCTOPUS uses separate approval checks |
-| TURTLE | Planned user-controlled memory |
+| TURTLE | Local, explicitly saved notes and chats with search/edit/delete |
 | REMORA | Planned integrations |
 | OCTOPUS | Approved local app, folder and website shortcuts; bounded filename search |
 | MANTA | Planned research |
