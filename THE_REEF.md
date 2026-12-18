@@ -14,6 +14,8 @@ that contains this file, then double-click **Start-Reef.cmd**.
 | 2 | Preview with local dictation | uv and the speech dependencies |
 | 3 | Live chat with local dictation | uv, speech dependencies and a configured OpenJarvis engine |
 | 4 | Live chat with microphone access disabled | uv and a configured OpenJarvis engine |
+| 5 | ChatGPT plan with local dictation | uv, speech dependencies, an eligible ChatGPT account |
+| 6 | ChatGPT plan without microphone | uv and an eligible ChatGPT account |
 
 The launcher opens a separate Microsoft Edge window where available and
 otherwise uses your default browser. Keep the terminal open. Closing the
@@ -27,6 +29,26 @@ engine, run `uv run jarvis doctor` from the repository root. Live mode uses
 your existing provider settings and can incur provider charges. Preview
 does not require a provider or an API key.
 
+## Use your ChatGPT plan (experimental)
+
+Modes 5 and 6 use OpenAI's documented [open-source sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source), not a separately billed API key or a ChatGPT browser cookie. Eligibility is decided by OpenAI. If you are under 18, obtain your parent or guardian's permission before using the connection.
+
+1. Select **6** initially, or **5** for microphone dictation.
+2. Read the notice in the terminal, then choose **N** to continue with ChatGPT.
+3. Sign in on the official OpenAI page and review the requested permissions; approve plan usage only if you wish.
+4. Return to the launcher and choose a model from the account's returned list.
+5. Send a test message. The **ChatGPT plan** indicator identifies the active provider. Settings → Session shows the account and a Manage usage link.
+
+This shares your existing plan's usage allowance, not unlimited additional requests. Review credit and usage settings in ChatGPT before using the connection. REEF never silently switches to an API key or a different provider after a denial. When usage runs out, stop and check your usage settings. No background requests are made.
+
+### Privacy and account controls
+
+Only your submitted messages and up to three recent exchanges go to OpenAI. Dictation remains local. The Responses request disables storage and tools; OpenAI's own terms and policies still govern data handling. The app does not access your existing ChatGPT history or memories.
+
+The launcher stores an installation ID, verified account registration, email, tokens, scope and expiry in your local user profile (Windows: `%LOCALAPPDATA%/THE-REEF/chatgpt.dat`, encrypted with Windows DPAPI; other platforms: `~/.config/the-reef/chatgpt.dat`, owner-only file permissions). It does not expose credentials in browser storage or Git. Close the terminal to stop the app. Relaunch mode 5 or 6 and select a saved connection to reconnect or sign out; sign-out attempts server-side revocation before clearing local credentials. You can also manage or disconnect the app in ChatGPT Settings. Never share credentials or transcripts containing private information.
+
+This integration is currently a draft for local testing. The live OAuth and inference flow has not yet been verified on Windows. See [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) and [usage controls](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites).
+
 ## Talk to Reef Shark
 
 1. For a first microphone test, choose **2**. Select the microphone and
@@ -38,8 +60,7 @@ does not require a provider or an API key.
 4. Open **Settings → Dolphin** to choose and test an installed local voice.
    Select **Voice replies** to read new replies aloud. **Read aloud** plays
    a single answer. Use **Stop speaking** or Escape to interrupt playback.
-5. For real model responses, quit the preview and start **3** after configuring
-   OpenJarvis. Use the plus button to clear the conversation and draft.
+5. For real model responses, quit the preview and start **5** or **6** for an authorized ChatGPT plan, or **3** after configuring OpenJarvis. Use the plus button to clear the conversation and draft.
 
 ### How data moves
 
@@ -84,7 +105,7 @@ Tkinter is installed. The upstream OpenJarvis UI and commands are unchanged.
 
 | Component | Scope |
 | --- | --- |
-| CORAL | Preview and OpenJarvis provider interface |
+| CORAL | Preview, OpenJarvis and ChatGPT plan provider interface |
 | REEF SHARK | Desktop chat, session controls and animated shark |
 | DOLPHIN | Local dictation, transcript review and voice playback |
 | MORAY | Chat validation and no-tool policy |

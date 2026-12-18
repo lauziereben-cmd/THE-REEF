@@ -357,19 +357,20 @@
     const response = await fetch("/api/session");
     if (!response.ok) throw new Error();
     session = await response.json();
-    $("mode").textContent = session.live ? "Live mode" : "Preview";
+    $("mode").textContent = session.chatgpt ? "ChatGPT plan" : session.live ? "Live mode" : "Preview";
     $("mode").classList.toggle("live", session.live);
-    $("hint").textContent = session.live
+    $("hint").textContent = session.chatgpt ? "Using your ChatGPT plan · Messages and recent context go to OpenAI." : session.live
       ? "OpenJarvis receives your message and up to three recent exchanges."
       : "Preview mode echoes your messages. Select Preview for live setup.";
-    $("provider").textContent = session.live ? "OpenJarvis" : "Offline preview";
-    $("details").textContent = session.live
+    $("provider").textContent = session.chatgpt ? "ChatGPT plan · " + session.model : session.live ? "OpenJarvis" : "Offline preview";
+    $("details").textContent = session.chatgpt ? "Connected account: " + (session.account || "ChatGPT") + ". Requests use your existing plan allowance and any credits you have authorized in ChatGPT settings." : session.live
       ? "Your configured provider may be remote. Each request includes up to three recent exchanges for follow-ups. OpenJarvis may retain telemetry according to your settings."
       : "The preview echoes what you type. No AI provider receives your messages.";
     $("liveHelp").hidden = session.live;
+    $("planHelp").hidden = !session.chatgpt;
     $("voiceHelp").hidden = session.voice;
-    $("voiceCmd").textContent = "uv run --extra speech python -m reef.desktop --voice" +
-      (session.live ? " --live" : "");
+    $("voiceCmd").textContent = (session.chatgpt ? 'uv run --with "PyJWT[crypto]" --with pywin32 --extra speech python -m reef.desktop --voice' : "uv run --extra speech python -m reef.desktop --voice") +
+      (session.chatgpt ? " --chatgpt" : session.live ? " --live" : "");
     $("micInfo").textContent = !supportsMic
       ? "This browser cannot record microphone audio. Try a recent version of Edge or Chrome."
       : session.voice
