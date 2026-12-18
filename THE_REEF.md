@@ -139,8 +139,22 @@ need validation on the target Windows PC.
 
 ## Explore the reef
 
-The new home screen shows twelve illustrated marine organisms in an underwater habitat.
-Click an animal to open its corresponding module. The reef icon in the top bar returns
+The home screen is an animated, illustrated coral canyon: twelve organisms move
+through separate habitats, with coral anchored on the floor and Remora following
+Reef Shark. Click an animal (or use **Find an animal**) to see its habitat and
+customize its nickname, color, size and swim speed. Choose **Save appearance** to
+keep your settings across restarts, **Reset appearance** to restore the default,
+or **Open module** to use its existing tools. Remora follows the shark's speed;
+coral does not swim. **Pause swimming** freezes motion; reduced-motion preferences
+are respected. Animation stops when the reef is hidden or the window's page is hidden.
+
+Cosmetic preferences are stored as plain local JSON in
+`%LOCALAPPDATA%/THE-REEF/appearance.json` on Windows
+(or `~/.config/the-reef/appearance.json` elsewhere).
+They are independent of TURTLE and are never sent to an AI provider.
+Do not enter private information in animal names.
+
+ The reef icon in the top bar returns
 to the habitat; Reef Shark opens the original chat interface. The composer remains
 available on the reef, and selecting an animal does not perform a desktop action.
 Planned modules show their descriptions rather than executing nonexistent tools.
@@ -148,7 +162,7 @@ Artwork is rendered locally; no external image downloads are needed.
 
 ## TURTLE — persistent local memory
 
-Click **Turtle** on the reef and choose **Enable memory** for this launch. You can:
+Click **Turtle** on the reef, select **Open module**, and choose **Enable memory** for this launch. You can:
 
 - Create a titled note for a preference, project, or other information you choose.
 - Select **Save current chat**, review and edit the recent ordinary chat transcript,
