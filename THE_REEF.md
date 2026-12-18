@@ -1,70 +1,114 @@
-# THE REEF — phase 1
+# THE REEF
 
-Intelligence is an ecosystem.
+Reef Shark is a desktop chat interface for this OpenJarvis fork. Dolphin
+provides on-demand microphone dictation and optional spoken replies.
 
-THE REEF builds an animal-inspired personal assistant ecosystem on the
-OpenJarvis foundation. Upstream OpenJarvis remains intact; its Apache-2.0
-license and contributor credits remain in the repository. This directory
-adds original prototype code rather than renaming or replacing upstream APIs.
+## Start on Windows
 
-## Start REEF SHARK
+Download and extract the source or clone the repository. Open the folder
+that contains this file, then double-click **Start-Reef.cmd**.
 
-From the repository root, with Python 3.11–3.13 and Tkinter available:
+| Choose | What opens | Requirements |
+| --- | --- | --- |
+| 1 | Preview that echoes your messages | Python 3.11–3.13 |
+| 2 | Preview with local dictation | uv and the speech dependencies |
+| 3 | Live chat with local dictation | uv, speech dependencies and a configured OpenJarvis engine |
+| 4 | Live chat with microphone access disabled | uv and a configured OpenJarvis engine |
 
-```powershell
-py -3.12 -m reef.desktop
-```
+The launcher opens a separate Microsoft Edge window where available and
+otherwise uses your default browser. Keep the terminal open. Closing the
+window releases the microphone. Press **Ctrl+C in the terminal** to stop
+the local server. If the window does not open, use the printed local URL.
 
-Preview is offline and returns clearly labeled sample responses, not AI output.
+The first uv run may download dependencies. For setup, see the
+[uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)
+and [OpenJarvis setup](README.md#installation). To check your configured
+engine, run `uv run jarvis doctor` from the repository root. Live mode uses
+your existing provider settings and can incur provider charges. Preview
+does not require a provider or an API key.
 
-To enable the real AI, first review the upstream setup instructions in
-README.md and configure an inference provider. Run in the repository using
-the OpenJarvis environment:
+## Talk to Reef Shark
 
-```powershell
+1. For a first microphone test, choose **2**. Select the microphone and
+   allow access if prompted. Use a recent version of Edge or Chrome.
+2. Speak for up to 30 seconds. Select **Done** to transcribe or **Cancel**
+   to discard. Escape or hiding the window during a recording also discards it.
+3. Review the transcript in the message box. Edit it and press **Enter**
+   or the send arrow. **Shift+Enter** adds a line.
+4. Open **Settings → Dolphin** to choose and test an installed local voice.
+   Select **Voice replies** to read new replies aloud. **Read aloud** plays
+   a single answer. Use **Stop speaking** or Escape to interrupt playback.
+5. For real model responses, quit the preview and start **3** after configuring
+   OpenJarvis. Use the plus button to clear the conversation and draft.
+
+### How data moves
+
+- Microphone access starts only on request. The browser records one clip at
+  a time. There is no wake word or background listener.
+- The browser sends finished clips to the loopback server. Dolphin uses
+  OpenJarvis's Faster Whisper backend on the CPU. First use may download the
+  multilingual `base` model. That backend uses a temporary audio file which it
+  attempts to remove after transcription. THE REEF keeps no audio archive.
+- Dictation only fills the draft. Speech synthesis uses voices that the
+  browser identifies as local. If none are available, install a system speech
+  voice or try Edge. Text chat remains available.
+- Live mode sends your submitted message and up to three recent exchanges
+  from the current window to the configured provider, which may be remote.
+  Prior turns are limited to 6,000 characters and omitted as needed to fit
+  the 16,000-character prompt limit. Preview echoes messages locally.
+- Clearing or reloading resets the window's history. Your OpenJarvis and
+  provider settings govern any telemetry or retained requests.
+- The server binds to 127.0.0.1 on a random port. It checks host, origin
+  and a per-launch token on writes. Local processes can reach the server.
+  Keep it on a trusted machine. CORAL requests direct text responses with
+  tools and retrieval disabled. No desktop automation is enabled.
+
+## Command line
+
+Run from the source checkout. On Windows you can use `py -3.12` in place of
+`python` for the first command.
+
+```sh
+python -m reef.desktop
+uv run --extra speech python -m reef.desktop --voice
+uv run --extra speech python -m reef.desktop --live --voice
 uv run python -m reef.desktop --live
 ```
 
-You may specify a configured model using `--model MODEL_NAME`. Live chat
-uses the inference engine configured by OpenJarvis, which may be remote;
-review its privacy and configuration settings before sending private text.
-OpenJarvis may also retain telemetry according to its configuration.
-
-The adapter takes only text and explicitly disables agent tools and memory
-context. This is not a complete security sandbox. No microphone, screen
-capture, desktop automation, or external app permissions are exposed by the
-new REEF SHARK prototype. Upstream features are not changed by this branch.
+Use `--model MODEL_NAME` with live mode to select a configured model, or
+`--no-open` to print the address without starting a browser. The earlier
+Tkinter interface remains available with `python -m reef.classic` when
+Tkinter is installed. The upstream OpenJarvis UI and commands are unchanged.
 
 ## Ecosystem
 
-| Module | Responsibility | Status |
-|---|---|---|
-| CORAL | Model provider boundary | Starter |
-| REEF SHARK | Desktop chat | Prototype |
-| MORAY | Chat input validation and no-tool boundary | Starter |
-| DOLPHIN | Voice and wake word | Planned |
-| TURTLE | User-controlled memory | Planned |
-| REMORA | Integrations | Planned |
-| OCTOPUS | Permission-gated workflows | Planned |
-| MANTA | Research | Planned |
-| MARLIN | Coding | Planned |
-| CUTTLEFISH | Creative assistance | Planned |
-| JELLYFISH | Scheduled services | Planned |
-| SCHOOL | Agent coordination | Planned |
+| Component | Scope |
+| --- | --- |
+| CORAL | Preview and OpenJarvis provider interface |
+| REEF SHARK | Desktop chat, session controls and animated shark |
+| DOLPHIN | Local dictation, transcript review and voice playback |
+| MORAY | Chat validation and no-tool policy |
+| TURTLE | Planned user-controlled memory |
+| REMORA | Planned integrations |
+| OCTOPUS | Planned workflows |
+| MANTA | Planned research |
+| MARLIN | Planned coding assistant |
+| CUTTLEFISH | Planned creative tools |
+| JELLYFISH | Planned schedules |
+| SCHOOL | Planned agent coordination |
 
-## Verification
+## Development checks
 
-Run from the repository root:
-
-```powershell
+```sh
 python -m unittest discover -s reef/tests -v
+node --test reef/tests/voice.test.cjs
 ```
 
-These tests verify the preview, validation and mocked SDK contract. Live
-inference and native Windows GUI behavior require local integration testing.
-The upstream frontend and Tauri app are retained; a future phase will decide
-how the original Reef Shark interface will integrate with those components.
+Use Node 22 or newer for the JavaScript tests. The Python suite exercises the
+local HTTP server, validation, and provider adapters. The JavaScript tests
+simulate microphone, speech synthesis and UI events. For a hardware check,
+test playback, permission denial, cancellation, transcript accuracy, and
+a live follow-up on the target PC.
 
-Before adding tools or automation, require explicit per-capability user
-permission, audit visibility, revocation, and a stop control. Never bypass
-OS, school, parental, or application-level access restrictions.
+THE REEF builds on [OpenJarvis](https://github.com/open-jarvis/OpenJarvis).
+See the repository [license](LICENSE) and original contributor credits.
