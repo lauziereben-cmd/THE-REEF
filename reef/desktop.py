@@ -18,6 +18,7 @@ from .cuttlefish import MAX_VISION_REQUEST, VisionError, validate_screenshot
 from .dolphin import AUDIO_FORMATS, MAX_AUDIO_BYTES, Dolphin
 from .ecosystem import MODULES
 from .moray import MAX_MESSAGE_LENGTH, validate_message
+from .turtle import MAX_REQUEST as MAX_MEMORY_REQUEST, MemoryErrorSafe, Turtle
 from .octopus import Action, ActionError, Octopus, parse_command
 
 STATIC = Path(__file__).with_name("static")
@@ -26,6 +27,7 @@ ASSETS = {
     "/reef.css": ("reef.css", "text/css"),
     "/shark.js": ("shark.js", "text/javascript"),
     "/app.js": ("app.js", "text/javascript"),
+    "/reef-art.js": ("reef-art.js", "text/javascript"),
 }
 
 
@@ -73,6 +75,7 @@ class Session:
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="coral")
         self._busy = threading.Lock()
         self.octopus = Octopus()
+        self.turtle = Turtle()
 
     def _ask(self, message):
         if self._chat is None:
@@ -86,6 +89,14 @@ class Session:
         if not self._busy.acquire(blocking=False):
             return 409, {"error": "Another request is still running."}
         try:
+            if route.startswith("/api/turtle/"):
+                try:
+                    payload = json.loads(data.decode("utf-8"))
+                    return 200, self.turtle.handle(route.rsplit("/", 1)[-1], payload)
+                except MemoryErrorSafe as exc:
+                    return 400, {"error": str(exc)}
+                except (ValueError, TypeError, KeyError):
+                    return 400, {"error": "Invalid memory request or storage format."}
             if route in ("/api/octopus/settings", "/api/octopus/resolve"):
                 try:
                     request = json.loads(data.decode("utf-8"))
@@ -142,6 +153,8 @@ class Session:
             # Provider errors may contain credentials or private request bodies.
             if route == "/api/chat":
                 return 503, {"error": "ChatGPT request failed. Check your connection." if self.chatgpt else "Check your OpenJarvis provider and model."}
+            if route.startswith("/api/turtle/"):
+                return 503, {"error": "Local memory storage could not be accessed."}
             if route == "/api/vision":
                 return 503, {"error": "Screenshot analysis failed. Check your ChatGPT connection."}
             if route.startswith("/api/octopus/"):
@@ -232,6 +245,7 @@ class Handler(BaseHTTPRequestHandler):
                 "voice": session.voice is not None,
                 "octopus": session.octopus.enabled,
                 "vision": session.chatgpt is not None,
+                "turtle": session.turtle.enabled,
                 "token": self.server.token,
                 "modules": MODULES,
                 "limit": MAX_MESSAGE_LENGTH,
@@ -248,7 +262,9 @@ class Handler(BaseHTTPRequestHandler):
             or self.headers.get("X-Reef-Session") != self.server.token
         ):
             return self._respond(403, {"error": "Reopen THE REEF to reconnect."})
-        if self.path not in ("/api/chat", "/api/transcribe", "/api/octopus/settings", "/api/octopus/resolve", "/api/vision"):
+        if self.path not in ("/api/chat", "/api/transcribe", "/api/octopus/settings", "/api/octopus/resolve", "/api/vision",
+                             "/api/turtle/settings", "/api/turtle/list", "/api/turtle/save",
+                             "/api/turtle/delete", "/api/turtle/clear"):
             return self._respond(404, {"error": "Unknown endpoint."})
         audio = self.path == "/api/transcribe"
         mime = self.headers.get_content_type()
@@ -259,7 +275,8 @@ class Handler(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             size = 0
         json_limit = (MAX_MESSAGE_LENGTH + MAX_CONTEXT) * 6 + 512
-        limit = MAX_AUDIO_BYTES if audio else MAX_VISION_REQUEST if self.path == "/api/vision" else json_limit
+        limit = (MAX_AUDIO_BYTES if audio else MAX_VISION_REQUEST if self.path == "/api/vision"
+                 else MAX_MEMORY_REQUEST if self.path.startswith("/api/turtle/") else json_limit)
         if (
             "Transfer-Encoding" in self.headers
             or len(self.headers.get_all("Content-Length", [])) != 1

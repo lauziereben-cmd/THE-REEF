@@ -38,10 +38,11 @@ class Element {
   toDataURL() { return "data:image/jpeg;base64,TEST"; }
 }
 
-async function setup({ voice = true, grant, local = true, action = false, vision = false, displayGrant } = {}) {
+async function setup({ voice = true, grant, local = true, action = false, vision = false, displayGrant, memory = false } = {}) {
   const nodes = {};
   for (const [, id] of markup.matchAll(/\bid="([^"]+)"/g)) nodes[id] = new Element();
   const posts = [], utterances = [];
+  let memoryRecords = [];
   const track = { stopped: false, stop() { this.stopped = true; } };
   const stream = { getTracks: () => [track] };
   let now = 0, microphoneCount = 0, timeout;
@@ -51,7 +52,7 @@ async function setup({ voice = true, grant, local = true, action = false, vision
   const doc = Object.assign(new Element(), {
     body: new Element(), getElementById: id => nodes[id],
     createElement: () => new Element(), createTextNode: value => value,
-    querySelectorAll: () => [],
+    querySelectorAll: selector => selector === ".pane" ? ["audio","session","octopus","modules"].map(id => Object.assign(nodes[id],{id})) : [],
   });
   class Recorder {
     static isTypeSupported(type) { return type === "audio/webm"; }
@@ -78,6 +79,7 @@ async function setup({ voice = true, grant, local = true, action = false, vision
       getDisplayMedia: async options => { displayCalls++; assert.equal(options.audio, false); return displayGrant ? displayGrant(displayStream) : displayStream; },
     } },
     Blob, AbortSignal, MediaRecorder: Recorder, speechSynthesis: synthesis,
+    confirm: () => true,
     createImageBitmap: async () => ({width:100, height:60, close(){}}),
     SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
     Option: class { constructor(text, value) { this.value = value; } },
@@ -89,6 +91,13 @@ async function setup({ voice = true, grant, local = true, action = false, vision
       if (!options) return { ok: true, json: async () =>
         ({ voice, vision, live: true, modules: [], limit: 16000, token: "test" }) };
       posts.push({ url, ...options });
+      if (memory && url.includes("/turtle/")) {
+        const body = JSON.parse(options.body);
+        if (url.endsWith("settings")) return {ok:true,json:async()=>({enabled:body.enabled,records:body.enabled?memoryRecords:[]})};
+        if (url.endsWith("save")) { memoryRecords = [{...body,id:"memory-one"}]; }
+        if (url.endsWith("delete") || url.endsWith("clear")) memoryRecords = [];
+        return {ok:true,json:async()=>({records:memoryRecords})};
+      }
       if (url.endsWith("/vision")) return {ok:true, json: async () => ({text:"Screenshot analysis"})};
       if (action && url.endsWith("octopus/settings")) return { ok: true, json: async () =>
         ({ enabled: JSON.parse(options.body).enabled }) };
@@ -279,4 +288,60 @@ test("Cuttlefish saved screenshot stays local on discard", async () => {
   ui.nodes.visionDiscard.onclick();
   assert.equal(ui.nodes.visionPreview.hidden, true);
   assert.equal(ui.posts.length, 0);
+});
+
+
+test("reef home opens real modules and keeps composer chat available", async () => {
+  const ui = await setup({vision:true});
+  assert.equal(ui.nodes.reefScene.hidden, false);
+  ui.nodes.reefShark.onclick();
+  assert.equal(ui.nodes.hero.hidden, false);
+  assert.equal(ui.nodes.reefScene.hidden, true);
+  ui.nodes.reefHome.onclick();
+  assert.equal(ui.nodes.reefScene.hidden, false);
+  ui.nodes.reefDolphin.onclick();
+  assert.equal(ui.nodes.audio.hidden, false);
+  assert.equal(ui.nodes.panel.open, true);
+  ui.nodes.close.onclick();
+  ui.nodes.reefCuttlefish.onclick();
+  assert.equal(ui.nodes.visionDialog.open, true);
+  ui.nodes.visionClose.onclick();
+  ui.nodes.reefManta.onclick();
+  assert.match(ui.nodes.moduleDescription.textContent, /not active/);
+  assert.equal(ui.posts.length, 0);
+});
+
+test("Turtle stores only explicit records and shares only through user draft", async () => {
+  const ui = await setup({memory:true});
+  await ui.nodes.reefTurtle.onclick();
+  assert.equal(ui.nodes.turtleContent.hidden, true);
+  await ui.nodes.turtleToggle.onclick();
+  ui.nodes.turtleNew.onclick();
+  ui.nodes.turtleName.value = "Project";
+  ui.nodes.turtleBody.value = "THE REEF";
+  await ui.nodes.turtleSave.onclick();
+  assert.equal(ui.posts.at(-1).url, "/api/turtle/save");
+  const record = ui.nodes.turtleList.children[0];
+  const actions = record.children[2];
+  actions.children[1].onclick();
+  assert.match(ui.nodes.message.value, /THE REEF/);
+  assert.equal(ui.posts.filter(p => p.url === "/api/chat").length, 0);
+  await ui.nodes.composer.onsubmit({preventDefault(){}});
+  assert.match(JSON.parse(ui.posts.at(-1).body).text, /THE REEF/);
+});
+
+test("Turtle chat save requires review and excludes local actions", async () => {
+  const ui = await setup({memory:true,action:true,vision:true});
+  ui.nodes.message.value = "What is math?";
+  ui.nodes.message.oninput();
+  await ui.nodes.composer.onsubmit({preventDefault(){}});
+  ui.nodes.reefHome.onclick();
+  await ui.nodes.reefTurtle.onclick();
+  await ui.nodes.turtleToggle.onclick();
+  ui.nodes.turtleSaveChat.onclick();
+  assert.match(ui.nodes.turtleBody.value, /What is math/);
+  assert.equal(ui.posts.filter(p => p.url.endsWith("/save")).length, 0);
+  await ui.nodes.turtleSave.onclick();
+  assert.equal(ui.posts.at(-1).url, "/api/turtle/save");
+  assert.equal(JSON.parse(ui.posts.at(-1).body).kind, "chat");
 });

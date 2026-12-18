@@ -5,6 +5,8 @@ adds local dictation, editable transcripts and optional voice replies.
 **CORAL** supports eligible ChatGPT plan connections, while **OCTOPUS**
 provides local desktop shortcuts with a confirmation for every action.
 **CUTTLEFISH** analyzes a selected screenshot after an explicit share confirmation.
+**TURTLE** saves explicitly selected local notes and conversations. Explore the illustrated
+reef to open the modules by clicking their corresponding marine animals.
 
 On Windows, open **Start-Reef.cmd** and choose **1** for the Python preview
 or **2** to try dictation with uv. Modes **5–6** use an authorized

@@ -10,7 +10,8 @@
   let session, capture, speaking, localVoices = [];
   let readReplies = false, busy = false;
   let visionDraft = null, visionJob = null;
-  const history = [];
+  const history = [], archive = [];
+  let records = [], editing = null, memoryBusy = false;
 
   function notice(text = "", error = false) {
     $("notice").hidden = !text;
@@ -25,6 +26,7 @@
     $("new").disabled = locked;
     $("mic").disabled = locked;
     $("vision").disabled = locked;
+    $("reefHome").disabled = locked;
     $("settings").disabled = locked;
     $("octopusToggle").disabled = locked;
     $("mode").disabled = locked;
@@ -98,6 +100,164 @@
       updateInput();
       input.focus();
     };
+  }
+  function showReef() {
+    $("reefScene").hidden = false;
+    $("hero").hidden = true;
+    chat.hidden = true;
+    document.body.classList.remove("active");
+    document.body.classList.add("reef-view");
+  }
+  function showShark() {
+    $("reefScene").hidden = true;
+    document.body.classList.remove("reef-view");
+    const hasChat = !!chat.children.length;
+    $("hero").hidden = hasChat;
+    chat.hidden = !hasChat;
+    document.body.classList.toggle("active", hasChat);
+  }
+  function showChat() {
+    $("reefScene").hidden = true;
+    document.body.classList.remove("reef-view");
+    document.body.classList.add("active");
+    $("hero").hidden = true;
+    chat.hidden = false;
+  }
+  $("reefHome").onclick = () => { if (!busy && !capture) showReef(); };
+  function describeModule(name, description) {
+    $("moduleTitle").textContent = name;
+    $("moduleDescription").textContent = description;
+    $("moduleDialog").showModal();
+  }
+  $("moduleClose").onclick = () => $("moduleDialog").close();
+  const turtleDialog = $("turtleDialog");
+  function renderMemory() {
+    $("turtleState").textContent = session.turtle ? "Enabled for this launch" : "Off";
+    $("turtleToggle").textContent = session.turtle ? "Disable memory" : "Enable memory";
+    $("turtleToggle").setAttribute("aria-pressed", String(!!session.turtle));
+    $("turtleContent").hidden = !session.turtle;
+    for (const id of ["turtleToggle", "turtleNew", "turtleClear", "turtleSave", "turtleCancel", "turtleSearch", "turtleKind", "turtleName", "turtleBody"])
+      $(id).disabled = memoryBusy;
+    $("turtleSaveChat").disabled = memoryBusy || !archive.length;
+    $("turtleClear").disabled = memoryBusy || !records.length;
+    const list = $("turtleList");
+    list.replaceChildren();
+    if (!session.turtle) return;
+    const query = $("turtleSearch").value.trim().toLowerCase();
+    const matches = records.filter(record => (record.title + " " + record.body).toLowerCase().includes(query));
+    if (!matches.length) {
+      const empty = document.createElement("p");
+      empty.textContent = query ? "No matching records." : "No saved memories yet.";
+      list.append(empty);
+    }
+    for (const record of matches) {
+      const item = document.createElement("article");
+      item.className = "memory-record";
+      const title = document.createElement("strong");
+      title.textContent = record.title;
+      const preview = document.createElement("p");
+      preview.textContent = record.body.slice(0, 180) + (record.body.length > 180 ? "…" : "");
+      const actions = document.createElement("div");
+      actions.className = "buttons";
+      for (const [label, callback] of [
+        ["Edit", () => editMemory(record)],
+        ["Use in chat", () => {
+          const draft = "Saved " + record.kind + " — " + record.title + ":\n" + record.body + "\n\nMy question: ";
+          if ((input.value + draft).length > session.limit) {
+            $("turtleNotice").textContent = "This record and your draft are too long. Shorten the record or your draft first.";
+            return;
+          }
+          turtleDialog.close();
+          showShark();
+          insertText(draft);
+        }],
+        ["Delete", () => {
+          if (window.confirm("Delete this saved memory?")) memoryRequest("delete", {id:record.id});
+        }]
+      ]) {
+        const button = document.createElement("button");
+        button.className = "secondary";
+        button.textContent = label;
+        button.disabled = memoryBusy;
+        button.onclick = callback;
+        actions.append(button);
+      }
+      item.append(title, preview, actions);
+      list.append(item);
+    }
+  }
+  function editMemory(record = null) {
+    editing = record?.id ?? null;
+    $("turtleEditor").hidden = false;
+    $("turtleEditorTitle").textContent = editing ? "Edit memory" : "New memory";
+    $("turtleKind").value = record?.kind || "note";
+    $("turtleName").value = record?.title || "";
+    $("turtleBody").value = record?.body || "";
+    $("turtleName").focus();
+  }
+  function cancelEdit() {
+    editing = null;
+    $("turtleEditor").hidden = true;
+    $("turtleName").value = "";
+    $("turtleBody").value = "";
+  }
+  async function memoryRequest(operation, payload) {
+    if (memoryBusy || busy || capture || !session) return false;
+    memoryBusy = true;
+    $("turtleNotice").textContent = "";
+    renderMemory();
+    try {
+      const result = await postResult("turtle/" + operation, JSON.stringify(payload));
+      if (typeof result.enabled === "boolean") session.turtle = result.enabled;
+      records = result.records || [];
+      if (operation === "save" || operation === "delete" || operation === "clear" || !session.turtle) cancelEdit();
+      $("turtleNotice").textContent = operation === "save" ? "Saved on this device." : operation === "delete" || operation === "clear" ? "Deleted." : "";
+      return true;
+    } catch (error) {
+      $("turtleNotice").textContent = errorText(error);
+      return false;
+    } finally {
+      memoryBusy = false;
+      renderMemory();
+    }
+  }
+  async function openMemory() {
+    if (busy || capture || !session) return;
+    $("turtleNotice").textContent = "";
+    $("turtleSearch").value = "";
+    renderMemory();
+    turtleDialog.showModal();
+    if (session.turtle) await memoryRequest("list", {});
+  }
+  $("turtleClose").onclick = () => { if (!memoryBusy) turtleDialog.close(); };
+  turtleDialog.addEventListener("close", () => { records = []; cancelEdit(); });
+  $("turtleToggle").onclick = () => memoryRequest("settings", {enabled: !session.turtle});
+  $("turtleSearch").addEventListener("input", renderMemory);
+  $("turtleNew").onclick = () => editMemory();
+  $("turtleCancel").onclick = cancelEdit;
+  $("turtleSaveChat").onclick = () => {
+    if (!archive.length) return;
+    editMemory({kind:"chat",title:"Conversation",body:archive.join("\n\n").slice(-12000)});
+  };
+  $("turtleSave").onclick = () => memoryRequest("save", {
+    id:editing, kind:$("turtleKind").value, title:$("turtleName").value, body:$("turtleBody").value
+  });
+  $("turtleClear").onclick = () => {
+    if (window.confirm("Delete every saved memory and conversation from this device?"))
+      memoryRequest("clear", {confirm:true});
+  };
+  const destinations = {
+    Shark: showShark, Dolphin: () => openPane("audio"), Coral: () => openPane("session"),
+    Octopus: () => openPane("octopus"), Cuttlefish: () => $("vision").onclick(), Turtle: openMemory,
+    Moray: () => describeModule("Moray · Safety controls", "Desktop actions require one-time approval. Screenshots require explicit sharing. Memory is local and opt-in. AI replies cannot execute desktop or shell commands."),
+    Manta: () => describeModule("Manta · Research", "Planned: guided web research and source review. This module is not active yet."),
+    Marlin: () => describeModule("Marlin · Coding", "Planned: code assistance and project workflows. This module is not active yet."),
+    Remora: () => describeModule("Remora · Integrations", "Planned: optional connections to supported apps. This module is not active yet."),
+    Jellyfish: () => describeModule("Jellyfish · Schedules", "Planned: reminders and scheduled tasks. This module is not active yet."),
+    School: () => describeModule("School · Coordination", "Planned: coordinate specialized modules. This module is not active yet."),
+  };
+  for (const [animal, handler] of Object.entries(destinations)) {
+    $("reef" + animal).onclick = () => { if (!busy && !capture && session) handler(); };
   }
   const visionDialog = $("visionDialog");
   function updateVision() {
@@ -234,9 +394,7 @@
     visionDialog.close();
     discardVision();
     silence();
-    document.body.classList.add("active");
-    $("hero").hidden = true;
-    chat.hidden = false;
+    showChat();
     append("user", "Screenshot question: " + question);
     const pending = append("pending", "Analyzing the shared screenshot…");
     controls();
@@ -277,8 +435,8 @@
     document.body.classList.remove("active");
     chat.replaceChildren();
     history.length = 0;
-    chat.hidden = true;
-    $("hero").hidden = false;
+    archive.length = 0;
+    showReef();
     input.value = "";
     notice();
     updateInput();
@@ -382,9 +540,7 @@
     busy = true;
     silence();
     notice();
-    document.body.classList.add("active");
-    $("hero").hidden = true;
-    chat.hidden = false;
+    showChat();
     input.value = "";
     append("user", message);
     updateInput();
@@ -398,6 +554,11 @@
         result = await postResult("octopus/resolve", JSON.stringify({id: result.action.id, approve: approved}));
       }
       const text = result.text;
+      if (!result.local) {
+        archive.push("You: " + message + "\nReef Shark: " + text);
+        while (archive.length > 1 && archive.join("\n\n").length > 12000) archive.shift();
+        if (archive[0]?.length > 12000) archive[0] = archive[0].slice(0, 12000);
+      }
       if (session.live && !result.local) {
         history.push({ question: message, answer: text });
         while (history.length > 3 || history.reduce((size, turn) =>
@@ -598,6 +759,7 @@
       $("modules").append(row);
     }
     input.maxLength = session.limit;
+    showReef();
     controls();
   }
   init().catch(() => notice("Session unavailable. Restart THE REEF and reopen the window.", true));
