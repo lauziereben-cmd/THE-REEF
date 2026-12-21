@@ -101,13 +101,18 @@
         const shark=nodes[0];n.x=shark.x+(shark.facing===1?5:-5);n.y=shark.y+5;n.facing=shark.facing;n.time=shark.time;
       }else Object.assign(n,pos);
       n.button.style.left=n.x+"%";n.button.style.top=n.y+"%";
+      const direction=(n.name==="turtle"?-n.facing:n.facing);
+      const desired=direction===1?0:Math.PI;
+      if(n.yaw===undefined)n.yaw=desired;
+      if(!frozen){const d=Math.atan2(Math.sin(desired-n.yaw),Math.cos(desired-n.yaw));n.yaw+=d*Math.min(delta*4,1);}
       const pose=Math.floor((n.time*rates[n.name]%1)*steps);
-      paintPose(n,pose);
+      if(!window.Reef3D||document.getElementById("reef3D").hidden)paintPose(n,pose);
       const wave=n.name==="coral"?0:Math.sin(n.time*.8)*1.7;
       const pulse=n.name==="jellyfish"?1+Math.sin(n.time*2.4)*.06:1;
       n.animal.style.transform="scale("+n.facing*pulse+","+(2-pulse)+") rotate("+wave+"deg)";
     }
     drawAmbient();
+    window.Reef3D?.render(nodes,looks,clock);
   }
   function tick(now){
     frame=0;const dt=previous?Math.min((now-previous)/1000,.08):0;previous=now;
@@ -150,6 +155,11 @@
   nodes.forEach(n=>n.button.addEventListener("focus",()=>{
     if(camera.zoom>1&&n.button.matches(":focus-visible"))setCamera(camera.zoom,(50-n.x)/100*scene.clientWidth*camera.zoom,(50-n.y)/100*scene.clientHeight*camera.zoom);
   }));
+  const quality=document.getElementById("reefQuality"),three=document.getElementById("reef3D");let viewMode=0;
+  function qualityLabel(){const active=!!window.Reef3D&&!three.hidden;quality.textContent=active?(viewMode===1?"3D geometry":"Realistic reef"):"Illustrated reef";quality.setAttribute("aria-pressed",String(active));quality.disabled=!window.Reef3D;}
+  quality.onclick=()=>{if(!window.Reef3D)return;viewMode=(viewMode+1)%3;three.hidden=viewMode===2;window.Reef3D.setGeometry(viewMode===1);world.classList.toggle("realistic",!three.hidden);qualityLabel();wake();};
+  three.addEventListener("webglcontextlost",qualityLabel);
+  qualityLabel();
   window.ReefMotion={apply,wake,colors,defaultLook};
   setCamera(1,0,0);apply({});render(0);update();
 })();

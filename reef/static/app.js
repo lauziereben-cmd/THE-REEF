@@ -250,25 +250,116 @@
     Shark: showShark, Dolphin: () => openPane("audio"), Coral: () => openPane("session"),
     Octopus: () => openPane("octopus"), Cuttlefish: () => $("vision").onclick(), Turtle: openMemory,
     Moray: () => describeModule("Moray · Safety controls", "Desktop actions require one-time approval. Screenshots require explicit sharing. Memory is local and opt-in. AI replies cannot execute desktop or shell commands."),
-    Manta: () => describeModule("Manta · Research", "Planned: guided web research and source review. This module is not active yet."),
-    Marlin: () => describeModule("Marlin · Coding", "Planned: code assistance and project workflows. This module is not active yet."),
-    Remora: () => describeModule("Remora · Integrations", "Planned: optional connections to supported apps. This module is not active yet."),
-    Jellyfish: () => describeModule("Jellyfish · Schedules", "Planned: reminders and scheduled tasks. This module is not active yet."),
-    School: () => describeModule("School · Coordination", "Planned: coordinate specialized modules. This module is not active yet."),
+    Manta: () => openSpecialist("manta"),
+    Marlin: () => openSpecialist("marlin"),
+    Remora: () => $("remoraDialog").showModal(),
+    Jellyfish: openReminders,
+    School: () => openSpecialist("school"),
+  };
+  const specialistDialog=$("specialistDialog"), reminderDialog=$("reminderDialog"), remoraDialog=$("remoraDialog");
+  let specialistName="manta", specialistBusy=false, reminderBusy=false, reminders=[];
+  const specialistInfo={
+    manta:["Manta · Research","Review source excerpts and compare evidence. Open web search to find sources yourself; Manta does not automatically browse or verify links."],
+    marlin:["Marlin · Coding","Review pasted code, explain issues and suggest changes. Marlin does not execute code or edit files."],
+    school:["School · Project planning","Create a structured plan with suggested specialist roles. One model response; no independent agents are launched."],
+  };
+  function openSpecialist(name,context=""){
+    specialistName=name;
+    $("specialistTitle").textContent=specialistInfo[name][0];
+    $("specialistDescription").textContent=specialistInfo[name][1];
+    $("specialistQuestion").value="";$("specialistContext").value=context;
+    $("specialistSearch").hidden=name!=="manta";
+    $("specialistResult").hidden=true;$("specialistResult").textContent="";
+    $("specialistStatus").textContent=session?.live?"Send shares your question and selected context with the configured provider.":"Preview mode: no model calls.";
+    specialistDialog.showModal();
+  }
+  $("specialistSearch").onclick=()=>{
+    const q=$("specialistQuestion").value.trim();
+    if(q)window.open("https://www.google.com/search?q="+encodeURIComponent(q.slice(0,300)),"_blank","noopener,noreferrer");
+    else $("specialistStatus").textContent="Enter a search topic first.";
+  };
+  $("specialistClose").onclick=()=>{if(!specialistBusy)specialistDialog.close();};
+  specialistDialog.addEventListener("cancel",event=>{if(specialistBusy)event.preventDefault();});
+  $("specialistSend").onclick=async()=>{
+    const question=$("specialistQuestion").value.trim(),context=$("specialistContext").value.trim();
+    if(specialistBusy||busy||capture||!question){if(!question)$("specialistStatus").textContent="Enter a question first.";return;}
+    specialistBusy=true;busy=true;controls();$("specialistSend").disabled=true;$("specialistClose").disabled=true;
+    $("specialistStatus").textContent="Working…";$("specialistResult").hidden=true;
+    try{
+      const result=await postResult("specialist",JSON.stringify({module:specialistName,question,context}));
+      $("specialistResult").textContent=result.text;$("specialistResult").hidden=false;
+      $("specialistStatus").textContent="Complete.";
+    }catch(error){$("specialistStatus").textContent=errorText(error);}
+    finally{specialistBusy=false;busy=false;controls();$("specialistSend").disabled=false;$("specialistClose").disabled=false;}
+  };
+  function dueBadge(){
+    const due=reminders.filter(r=>!r.done&&r.due<=Date.now()/1000).length;
+    $("reminderBadge").hidden=!due;
+    $("reminderBadge").textContent=due+" due";
+  }
+  function renderReminders(){
+    const list=$("reminderList");list.replaceChildren();
+    const sorted=[...reminders].sort((a,b)=>a.due-b.due);
+    for(const r of sorted){
+      const row=document.createElement("div");row.className="reminder-item";
+      const title=document.createElement("strong");title.textContent=r.title;
+      const detail=document.createElement("p");detail.textContent=(r.done?"Completed · ":r.due<=Date.now()/1000?"Due · ":"Upcoming · ")+new Date(r.due*1000).toLocaleString();
+      const buttons=document.createElement("div");buttons.className="buttons";
+      for(const [label,operation] of [["Complete","complete"],["Delete","delete"]]){
+        if(r.done&&operation==="complete")continue;
+        const b=document.createElement("button");b.className="secondary";b.textContent=label;b.onclick=()=>reminderRequest({operation,id:r.id});buttons.append(b);
+      }
+      row.append(title,detail,buttons);list.append(row);
+    }
+    if(!sorted.length){const empty=document.createElement("p");empty.textContent="No reminders yet.";list.append(empty);}
+    dueBadge();
+  }
+  async function reminderRequest(payload){
+    if(reminderBusy||busy||capture)return;
+    reminderBusy=true;$("reminderAdd").disabled=true;
+    try{
+      const result=await postResult("reminders",JSON.stringify(payload));reminders=result.items;renderReminders();
+      $("reminderStatus").textContent=payload.operation==="add"?"Reminder saved locally.":"";
+      if(payload.operation==="add"){$("reminderName").value="";$("reminderDue").value="";}
+    }catch(error){$("reminderStatus").textContent=errorText(error);}
+    finally{reminderBusy=false;$("reminderAdd").disabled=false;}
+  }
+  function openReminders(){if(busy||capture||!session)return;renderReminders();if(!reminderDialog.open)reminderDialog.showModal();return reminderRequest({operation:"list"});}
+  $("reminderBadge").onclick=openReminders;$("reminderClose").onclick=()=>reminderDialog.close();
+  $("reminderAdd").onclick=()=>{
+    const title=$("reminderName").value.trim(),due=Math.floor(new Date($("reminderDue").value).getTime()/1000);
+    if(!title||!Number.isFinite(due)){$("reminderStatus").textContent="Enter a reminder and a date.";return;}
+    return reminderRequest({operation:"add",title,due});
+  };
+  window.setInterval?.(()=>{dueBadge();if(reminderDialog.open&&!reminderBusy)renderReminders();},15000);
+  $("remoraClose").onclick=()=>remoraDialog.close();
+  $("remoraFile").onchange=async()=>{
+    const f=$("remoraFile").files?.[0];if(!f)return;
+    if(f.size>64000){$("remoraStatus").textContent="Choose a text file smaller than 64 KB.";return;}
+    try{const content=await f.text();if(content.includes("\u0000"))throw Error();$("remoraText").value=content.slice(0,10000);$("remoraStatus").textContent=content.length>10000?"Preview shortened to 10,000 characters.":"Loaded locally.";}
+    catch{$("remoraStatus").textContent="That file could not be read as text.";}
+  };
+  for(const [id,name] of [["remoraManta","manta"],["remoraMarlin","marlin"]])$(id).onclick=()=>{
+    const content=$("remoraText").value.slice(0,10000);remoraDialog.close();openSpecialist(name,content);
+  };
+  $("remoraChat").onclick=()=>{const content=$("remoraText").value.trim();if(!content)return;
+    const merged=[input.value,content].filter(Boolean).join("\n\n");
+    if(merged.length>session.limit){$("remoraStatus").textContent="The text and chat draft exceed the message limit.";return;}
+    input.value=merged;remoraDialog.close();showShark();updateInput();input.focus();
   };
   const habitats = {
     Shark: "Reef Shark · Chat — patrols the open reef channel.",
     Dolphin: "Dolphin · Voice — swims near the bright surface.",
-    Manta: "Manta · Research (planned) — glides above the reef slope.",
-    Marlin: "Marlin · Coding (planned) — cruises the open upper water.",
+    Manta: "Manta · Source review — glides above the reef slope.",
+    Marlin: "Marlin · Code review — cruises the open upper water.",
     Turtle: "Turtle · Memory — grazes near the reef and seafloor.",
     Cuttlefish: "Cuttlefish · Screen analysis — hovers by the coral wall.",
     Octopus: "Octopus · Desktop control — stays near its rocky shelter.",
-    Jellyfish: "Jellyfish · Schedules (planned) — drifts with the current.",
-    Remora: "Remora · Integrations (planned) — travels beside Reef Shark.",
+    Jellyfish: "Jellyfish · Reminders — drifts with the current.",
+    Remora: "Remora · Text import — travels beside Reef Shark.",
     Coral: "Coral · AI engine — anchored on the reef floor.",
     Moray: "Moray · Safety — shelters inside a rocky crevice.",
-    School: "School · Coordination (planned) — fish travel together over the reef.",
+    School: "School · Project planning — fish travel together over the reef.",
   };
   const animalDialog = $("animalDialog");
   const defaultLook = {nickname:"",color:"natural",size:100,speed:100,pattern:"natural"};
@@ -279,8 +370,9 @@
   }
   function previewLook() {
     const look = readLook();
-    window.ReefArt?.drawAnimal($("animalPreview"),0,look.pattern);
-    $("animalPreview").style.filter = "hue-rotate("+(window.ReefMotion?.colors[look.color]||0)+"deg)";
+    const realistic=window.Reef3D?.preview($("animalPreview"),chosenAnimal?.toLowerCase(),look);
+    if(!realistic)window.ReefArt?.drawAnimal($("animalPreview"),0,look.pattern);
+    $("animalPreview").style.filter = realistic?"none":"hue-rotate("+(window.ReefMotion?.colors[look.color]||0)+"deg)";
     $("animalPreview").style.transform = "scale("+look.size/100+")";
     $("animalSizeValue").textContent = look.size+"%";
     $("animalSpeedValue").textContent = chosenAnimal==="Coral"?"Anchored":chosenAnimal==="Remora"?"Follows shark":look.speed+"%";
@@ -800,6 +892,7 @@
     const response = await fetch("/api/session");
     if (!response.ok) throw new Error();
     session = await response.json();
+    reminders=session.reminders||[];dueBadge();
     window.ReefMotion?.apply(session.appearance || {});
     renderOctopus();
     $("mode").textContent = session.chatgpt ? "ChatGPT plan" : session.live ? "Live mode" : "Preview";

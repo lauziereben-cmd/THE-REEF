@@ -245,3 +245,21 @@ body.reef-view main { padding: 0 0 12px; justify-content: flex-start }
 #animalDialog[open] .animal-preview { animation:reef-arrive .28s ease-out both; }
 @keyframes reef-arrive { from { opacity:.1; transform:scale(.94) } to { opacity:1; transform:scale(1) } }
 @media(prefers-reduced-motion:reduce){#animalDialog[open] .animal-preview{animation:none}}
+
+#reef3D { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; background:radial-gradient(ellipse at 49% -8%,#b1eeec 0%,#3ba6bb 21%,#165871 58%,#0b293f 100%); }
+#reefWorld.realistic #reefLandscape { visibility:hidden; }
+#reefWorld.realistic .reef-node canvas { opacity:0; }
+#reefWorld.realistic .reef-node { border-radius:40%; min-height:30px; }
+#reefAmbient { z-index:1; }
+.reef-map { z-index:2; }
+.reef-camera { z-index:4; }
+
+#specialistDialog,#reminderDialog,#remoraDialog { width:min(680px,94vw); }
+#specialistDialog textarea,#remoraText,#reminderDialog input { display:block; width:100%; color:inherit; font:inherit; padding:10px; border:1px solid #557885; background:#081c2b; border-radius:9px; margin:5px 0 13px; }
+#specialistResult { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; padding:14px; background:#102b3b; border-radius:12px; max-height:40vh; overflow:auto; }
+#reminderList { display:grid; gap:8px; }
+.reminder-item { padding:10px; border:1px solid #7196a655; border-radius:10px; display:grid; gap:4px; }
+.reminder-item p { margin:0; color:#cbe2e2; }
+#reminderBadge { font-size:12px; }
+
+#reef3D:not(.geometry) { background:#0c5977 url('/reef-backdrop.webp') center / 100% 100% no-repeat; }

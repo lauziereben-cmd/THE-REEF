@@ -18,6 +18,7 @@ from .coral import Coral, OpenJarvisProvider, PreviewProvider
 from .cuttlefish import MAX_VISION_REQUEST, VisionError, validate_screenshot
 from .dolphin import AUDIO_FORMATS, MAX_AUDIO_BYTES, Dolphin
 from .ecosystem import MODULES
+from .specialists import Reminders, specialist_prompt
 from .moray import MAX_MESSAGE_LENGTH, validate_message
 from .turtle import MAX_REQUEST as MAX_MEMORY_REQUEST, MemoryErrorSafe, Turtle
 from .octopus import Action, ActionError, Octopus, parse_command
@@ -29,6 +30,8 @@ ASSETS = {
     "/shark.js": ("shark.js", "text/javascript"),
     "/app.js": ("app.js", "text/javascript"),
     "/reef-motion.js": ("reef-motion.js", "text/javascript"),
+    "/reef-backdrop.webp": ("reef-backdrop.webp", "image/webp"),
+    "/reef-3d.js": ("reef-3d.js", "text/javascript"),
     "/reef-art.js": ("reef-art.js", "text/javascript"),
 }
 
@@ -79,6 +82,7 @@ class Session:
         self.octopus = Octopus()
         self.turtle = Turtle()
         self.appearance = Appearance(self.turtle.directory)
+        self.reminders = Reminders(self.turtle.directory)
 
     def _ask(self, message):
         if self._chat is None:
@@ -92,6 +96,22 @@ class Session:
         if not self._busy.acquire(blocking=False):
             return 409, {"error": "Another request is still running."}
         try:
+            if route == "/api/specialist":
+                try:
+                    message = specialist_prompt(json.loads(data.decode("utf-8")))
+                except (ValueError, TypeError, KeyError):
+                    return 400, {"error": "Enter a question and valid source/code context."}
+                if not self.live:
+                    return 200, {"text": "Preview mode — no AI request was made. Select live mode to use this specialist."}
+                reply = self._worker.submit(self._ask, message).result()
+                return 200, {"text": reply}
+            if route == "/api/reminders":
+                try:
+                    return 200, self.reminders.handle(json.loads(data.decode("utf-8")))
+                except (ValueError, TypeError, KeyError) as exc:
+                    return 400, {"error": "Invalid reminder. Check title, date or item."}
+                except OSError:
+                    return 503, {"error": "Local reminder storage is unavailable."}
             if route == "/api/reef/appearance":
                 try:
                     payload = json.loads(data.decode("utf-8"))
@@ -162,7 +182,7 @@ class Session:
             return 503, {"error": str(exc)}
         except Exception:
             # Provider errors may contain credentials or private request bodies.
-            if route == "/api/chat":
+            if route in ("/api/chat", "/api/specialist"):
                 return 503, {"error": "ChatGPT request failed. Check your connection." if self.chatgpt else "Check your OpenJarvis provider and model."}
             if route.startswith("/api/turtle/"):
                 return 503, {"error": "Local memory storage could not be accessed."}
@@ -260,6 +280,7 @@ class Handler(BaseHTTPRequestHandler):
                 "token": self.server.token,
                 "modules": MODULES,
                 "appearance": session.appearance.read(),
+                "reminders": session.reminders.read(),
                 "limit": MAX_MESSAGE_LENGTH,
             })
         if self.path not in ASSETS:
@@ -276,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._respond(403, {"error": "Reopen THE REEF to reconnect."})
         if self.path not in ("/api/chat", "/api/transcribe", "/api/octopus/settings", "/api/octopus/resolve", "/api/vision",
                              "/api/turtle/settings", "/api/turtle/list", "/api/turtle/save",
-                             "/api/turtle/delete", "/api/turtle/clear", "/api/reef/appearance"):
+                             "/api/turtle/delete", "/api/turtle/clear", "/api/reef/appearance", "/api/specialist", "/api/reminders"):
             return self._respond(404, {"error": "Unknown endpoint."})
         audio = self.path == "/api/transcribe"
         mime = self.headers.get_content_type()
