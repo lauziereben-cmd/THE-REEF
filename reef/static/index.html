@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/reef.css">
   <script defer src="/shark.js"></script>
   <script defer src="/reef-art.js"></script>
+  <script defer src="/reef-3d.js"></script>
   <script defer src="/reef-motion.js"></script>
   <script defer src="/app.js"></script>
 </head>
@@ -21,6 +22,7 @@
       THE REEF
     </div>
     <nav aria-label="Session controls">
+      <button id="reminderBadge" class="secondary" title="Due reminders" hidden>Reminders</button>
       <button class="icon" id="reefHome" title="Explore the reef" aria-label="Explore the reef" disabled>
         <svg viewBox="0 0 24 24"><path d="M3 20h18M12 20V4m0 10L5 7m7 10 7-8M5 7V3m14 6V5M5 7H2m17 2h3"/></svg>
       </button>
@@ -35,22 +37,22 @@
   </header>
   <main>
     <section id="reefScene" aria-label="Interactive reef" hidden>
-      <div id="reefWorld"><canvas id="reefLandscape" aria-hidden="true"></canvas><canvas id="reefAmbient" aria-hidden="true" width="800" height="450"></canvas>
+      <div id="reefWorld"><canvas id="reefLandscape" aria-hidden="true"></canvas><canvas id="reef3D" aria-hidden="true" hidden></canvas><canvas id="reefAmbient" aria-hidden="true" width="800" height="450"></canvas>
       <div class="reef-map">
         <button class="reef-node" id="reefShark" data-name="Reef Shark" type="button"><canvas class="animal-art" data-animal="shark" width="320" height="160" aria-hidden="true"></canvas><span>Reef Shark</span><small>Chat</small></button>
         <button class="reef-node" id="reefDolphin" data-name="Dolphin" type="button"><canvas class="animal-art" data-animal="dolphin" width="320" height="160" aria-hidden="true"></canvas><span>Dolphin</span><small>Voice</small></button>
-        <button class="reef-node" id="reefManta" data-name="Manta" type="button"><canvas class="animal-art" data-animal="manta" width="320" height="160" aria-hidden="true"></canvas><span>Manta</span><small>Research · planned</small></button>
-        <button class="reef-node" id="reefMarlin" data-name="Marlin" type="button"><canvas class="animal-art" data-animal="marlin" width="320" height="160" aria-hidden="true"></canvas><span>Marlin</span><small>Coding · planned</small></button>
+        <button class="reef-node" id="reefManta" data-name="Manta" type="button"><canvas class="animal-art" data-animal="manta" width="320" height="160" aria-hidden="true"></canvas><span>Manta</span><small>Source review</small></button>
+        <button class="reef-node" id="reefMarlin" data-name="Marlin" type="button"><canvas class="animal-art" data-animal="marlin" width="320" height="160" aria-hidden="true"></canvas><span>Marlin</span><small>Code review</small></button>
         <button class="reef-node" id="reefTurtle" data-name="Turtle" type="button"><canvas class="animal-art" data-animal="turtle" width="320" height="160" aria-hidden="true"></canvas><span>Turtle</span><small>Memory</small></button>
         <button class="reef-node" id="reefCuttlefish" data-name="Cuttlefish" type="button"><canvas class="animal-art" data-animal="cuttlefish" width="320" height="160" aria-hidden="true"></canvas><span>Cuttlefish</span><small>Screen analysis</small></button>
         <button class="reef-node" id="reefOctopus" data-name="Octopus" type="button"><canvas class="animal-art" data-animal="octopus" width="320" height="160" aria-hidden="true"></canvas><span>Octopus</span><small>Desktop control</small></button>
-        <button class="reef-node" id="reefJellyfish" data-name="Jellyfish" type="button"><canvas class="animal-art" data-animal="jellyfish" width="320" height="160" aria-hidden="true"></canvas><span>Jellyfish</span><small>Schedules · planned</small></button>
-        <button class="reef-node" id="reefRemora" data-name="Remora" type="button"><canvas class="animal-art" data-animal="remora" width="320" height="160" aria-hidden="true"></canvas><span>Remora</span><small>Integrations · planned</small></button>
+        <button class="reef-node" id="reefJellyfish" data-name="Jellyfish" type="button"><canvas class="animal-art" data-animal="jellyfish" width="320" height="160" aria-hidden="true"></canvas><span>Jellyfish</span><small>Reminders</small></button>
+        <button class="reef-node" id="reefRemora" data-name="Remora" type="button"><canvas class="animal-art" data-animal="remora" width="320" height="160" aria-hidden="true"></canvas><span>Remora</span><small>Text import</small></button>
         <button class="reef-node" id="reefCoral" data-name="Coral" type="button"><canvas class="animal-art" data-animal="coral" width="320" height="160" aria-hidden="true"></canvas><span>Coral</span><small>AI engine</small></button>
         <button class="reef-node" id="reefMoray" data-name="Moray" type="button"><canvas class="animal-art" data-animal="moray" width="320" height="160" aria-hidden="true"></canvas><span>Moray</span><small>Safety controls</small></button>
-        <button class="reef-node" id="reefSchool" data-name="School" type="button"><canvas class="animal-art" data-animal="school" width="320" height="160" aria-hidden="true"></canvas><span>School</span><small>Agents · planned</small></button>
+        <button class="reef-node" id="reefSchool" data-name="School" type="button"><canvas class="animal-art" data-animal="school" width="320" height="160" aria-hidden="true"></canvas><span>School</span><small>Planning</small></button>
       </div></div>
-      <div class="reef-heading"><div><h1>The living reef</h1><p>Choose an animal to explore its habitat and controls.</p></div><div class="reef-tools"><select id="reefFind" aria-label="Find an animal"><option value="">Find an animal</option></select><button id="reefPause" type="button" aria-pressed="false">Pause swimming</button></div></div>
+      <div class="reef-heading"><div><h1>The living reef</h1><p>Choose an animal to explore its habitat and controls.</p></div><div class="reef-tools"><select id="reefFind" aria-label="Find an animal"><option value="">Find an animal</option></select><button id="reefQuality" type="button" aria-pressed="true" title="Switch between realistic scenery, pure 3D geometry and illustrated reef">Realistic reef</button><button id="reefPause" type="button" aria-pressed="false">Pause swimming</button></div></div>
       <div class="reef-camera" aria-label="Reef camera">
         <button type="button" id="reefZoomOut" aria-label="Zoom out">−</button><button type="button" id="reefResetView" aria-label="Reset reef view">100%</button><button type="button" id="reefZoomIn" aria-label="Zoom in">+</button>
         <button type="button" id="reefPanLeft" aria-label="Pan left">←</button><button type="button" id="reefPanUp" aria-label="Pan up">↑</button><button type="button" id="reefPanDown" aria-label="Pan down">↓</button><button type="button" id="reefPanRight" aria-label="Pan right">→</button>
@@ -190,6 +192,30 @@
         </div>
       </section>
     </section>
+  </dialog>
+  <dialog id="specialistDialog" aria-labelledby="specialistTitle">
+    <div class="dialogHead"><h2 id="specialistTitle"></h2><button id="specialistClose" class="icon" aria-label="Close specialist">×</button></div>
+    <p id="specialistDescription"></p>
+    <label for="specialistQuestion">Question or goal</label><textarea id="specialistQuestion" rows="3" maxlength="3000"></textarea>
+    <label for="specialistContext">Optional source excerpts or code</label><textarea id="specialistContext" rows="6" maxlength="10000"></textarea>
+    <div class="buttons"><button class="secondary" id="specialistSearch" type="button">Open web search</button><button class="primary" id="specialistSend" type="button">Send to assistant</button></div>
+    <p id="specialistStatus" role="status"></p><pre id="specialistResult" hidden></pre>
+  </dialog>
+  <dialog id="reminderDialog" aria-labelledby="reminderTitle">
+    <div class="dialogHead"><h2 id="reminderTitle">Jellyfish · Reminders</h2><button id="reminderClose" class="icon" aria-label="Close reminders">×</button></div>
+    <p>Saved locally. Due notices appear while REEF is open; no background alarm runs when it is closed.</p>
+    <label for="reminderName">Reminder</label><input id="reminderName" maxlength="120" placeholder="What to remember">
+    <label for="reminderDue">Date and time</label><input id="reminderDue" type="datetime-local">
+    <button id="reminderAdd" class="primary" type="button">Add reminder</button>
+    <p id="reminderStatus" role="status"></p><div id="reminderList"></div>
+  </dialog>
+  <dialog id="remoraDialog" aria-labelledby="remoraTitle">
+    <div class="dialogHead"><h2 id="remoraTitle">Remora · Text import</h2><button id="remoraClose" class="icon" aria-label="Close text import">×</button></div>
+    <p>Select a local text or code file, review it here, then choose where to use it. Files are not uploaded automatically.</p>
+    <input id="remoraFile" type="file" accept=".txt,.md,.csv,.json,.py,.js,.ts,.html,.css,.cpp,.h,.java,.cs,.yaml,.yml,.xml,.log">
+    <textarea id="remoraText" rows="7" maxlength="10000" placeholder="File preview or pasted text"></textarea>
+    <p id="remoraStatus" role="status"></p>
+    <div class="buttons"><button id="remoraManta" class="secondary">Review with Manta</button><button id="remoraMarlin" class="secondary">Review with Marlin</button><button id="remoraChat" class="primary">Use in chat draft</button></div>
   </dialog>
   <dialog id="animalDialog" aria-labelledby="animalTitle">
     <div class="dialogHead"><h2 id="animalTitle">Animal</h2><button class="icon" id="animalClose" aria-label="Close animal">×</button></div>

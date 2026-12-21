@@ -6,7 +6,7 @@ adds local dictation, editable transcripts and optional voice replies.
 provides local desktop shortcuts with a confirmation for every action.
 **CUTTLEFISH** analyzes a selected screenshot after an explicit share confirmation.
 **TURTLE** saves explicitly selected local notes and conversations. Explore the illustrated
-reef: animals swim in distinct habitats, and clicking one lets you customize its appearance or open its module.
+reef: real-time 3D marine meshes swim in distinct habitats, and clicking one lets you customize its appearance or open its module. Manta, Marlin, Jellyfish, Remora and School now offer source review, code review, local reminders, local text import and project planning.
 
 On Windows, open **Start-Reef.cmd** and choose **1** for the Python preview
 or **2** to try dictation with uv. Modes **5–6** use an authorized

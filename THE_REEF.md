@@ -161,8 +161,24 @@ Do not enter private information in animal names.
  The reef icon in the top bar returns
 to the habitat; Reef Shark opens the original chat interface. The composer remains
 available on the reef, and selecting an animal does not perform a desktop action.
-Planned modules show their descriptions rather than executing nonexistent tools.
-Artwork is rendered locally; no external image downloads are needed.
+Phase 9 adds the following tools alongside the existing modules:
+- **Manta**: review pasted source excerpts; open a web search yourself. The model cannot browse or independently verify links.
+- **Marlin**: text-only code analysis and suggestions; never runs or edits source code.
+- **Jellyfish**: local dated reminders with a due badge while the app runs. No notifications while closed.
+- **Remora**: select a text/code file (up to 64 KB), review up to 10,000 characters locally, and explicitly insert into a chat or specialist draft.
+- **School**: structured project planning with suggested roles, using one model response; not autonomous multi-agent execution.
+
+The specialist Send button explicitly shares the question and selected context with the configured provider.
+Preview mode does not make AI requests. Reminder records are plain local JSON in the same device
+settings directory; avoid entering sensitive information.
+
+The home screen defaults to a detailed generated underwater backdrop with live, locally rendered
+WebGL marine meshes. Tail undulation, manta wings, octopus arms, jellyfish pulses and water
+lighting are animated. The scene-mode button cycles through the realistic backdrop, a fully
+procedural three-dimensional canyon and the original illustrated fallback. If WebGL cannot
+initialize, REEF uses the illustrated view. These are procedural models, not imported
+high-poly character rigs, and the default scenery is a static backdrop with moving ambient
+effects. No external assets or AI requests are needed for the reef itself.
 
 ## TURTLE — persistent local memory
 

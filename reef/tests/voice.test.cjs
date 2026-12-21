@@ -101,6 +101,7 @@ async function setup({ voice = true, grant, local = true, action = false, vision
         if (url.endsWith("delete") || url.endsWith("clear")) memoryRecords = [];
         return {ok:true,json:async()=>({records:memoryRecords})};
       }
+      if (url.endsWith("/specialist")) return {ok:true,json:async()=>({text:"Source review result"})};
       if (url.endsWith("/vision")) return {ok:true, json: async () => ({text:"Screenshot analysis"})};
       if (action && url.endsWith("octopus/settings")) return { ok: true, json: async () =>
         ({ enabled: JSON.parse(options.body).enabled }) };
@@ -314,7 +315,8 @@ test("reef home opens real modules and keeps composer chat available", async () 
   ui.nodes.visionClose.onclick();
   ui.nodes.reefManta.onclick();
   await ui.nodes.animalOpen.onclick();
-  assert.match(ui.nodes.moduleDescription.textContent, /not active/);
+  assert.equal(ui.nodes.specialistDialog.open,true);
+  assert.match(ui.nodes.specialistTitle.textContent,/Manta/);
   assert.equal(ui.posts.length, 0);
 });
 
@@ -355,7 +357,7 @@ test("Turtle chat save requires review and excludes local actions", async () => 
   assert.equal(JSON.parse(ui.posts.at(-1).body).kind, "chat");
 });
 
-test("animal customization saves locally and opening planned module makes no AI request", async () => {
+test("animal customization saves locally and opening specialist makes no AI request", async () => {
   const ui=await setup();
   ui.nodes.reefManta.onclick();
   assert.equal(ui.nodes.animalDialog.open,true);
@@ -368,10 +370,21 @@ test("animal customization saves locally and opening planned module makes no AI 
   assert.deepEqual(JSON.parse(ui.posts[0].body),{animal:"manta",appearance:{nickname:"Glider",color:"violet",size:115,speed:80,pattern:"speckles"}});
   assert.equal(ui.posts[0].url,"/api/reef/appearance");
   await ui.nodes.animalOpen.onclick();
-  assert.equal(ui.nodes.moduleDialog.open,true);
-  ui.nodes.moduleClose.onclick();
+  assert.equal(ui.nodes.specialistDialog.open,true);
+  ui.nodes.specialistClose.onclick();
   ui.nodes.reefManta.onclick();
   assert.equal(ui.nodes.animalNickname.value,"Glider");
   assert.equal(ui.nodes.animalPattern.value,"speckles");
   assert.equal(ui.posts.length,1);
+});
+
+test("Manta makes no model call until send and only sends reviewed text",async()=>{
+  const ui=await setup();ui.nodes.reefManta.onclick();await ui.nodes.animalOpen.onclick();
+  assert.equal(ui.posts.length,0);
+  ui.nodes.specialistQuestion.value="Compare the claims";
+  ui.nodes.specialistContext.value="Source A and Source B";
+  await ui.nodes.specialistSend.onclick();
+  assert.equal(ui.posts[0].url,"/api/specialist");
+  assert.deepEqual(JSON.parse(ui.posts[0].body),{module:"manta",question:"Compare the claims",context:"Source A and Source B"});
+  assert.equal(ui.nodes.specialistResult.textContent,"Source review result");
 });
